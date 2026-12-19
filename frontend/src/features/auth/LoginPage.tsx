@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import { canVisit, homeFor } from "../shared/nav";
 import { ROLE_GUIDES, SHOW_DEMO_LOGINS } from "../shared/roleGuide";
+import Logo from "../shared/Logo";
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -37,6 +38,7 @@ export default function LoginPage() {
     <div className="flex flex-col lg:flex-row items-center lg:items-start justify-center gap-6 min-h-[80vh] px-4 py-8">
       <div className="w-full max-w-md bg-surface shadow-card rounded-3xl p-8 border border-line space-y-6">
         <div className="text-center space-y-1">
+          <Logo size={56} className="mx-auto mb-2" />
           <h2 className="text-2xl font-bold text-ink">Welcome back</h2>
           <p className="text-ink-muted text-sm">Sign in to your ClaimPilot account</p>
         </div>
