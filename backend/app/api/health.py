@@ -3,6 +3,8 @@
 GET /health/live    the process is up and serving (no dependencies checked). Use for restarts.
 GET /health/ready   dependencies are usable: Firestore answers and the knowledge index is loaded.
                     503 when not. Also reports LLM mode and whether the sensor model is warm.
+GET|HEAD /health/keepalive   for an uptime pinger (e.g. UptimeRobot) that keeps a free Render
+                    instance awake: no dependencies checked, tiny body, accepts HEAD.
 GET /health, /api/health   older names, kept for existing monitors and the frontend.
 """
 from __future__ import annotations
@@ -91,6 +93,12 @@ def _sensor_model() -> dict[str, Any]:
 @router.get("/health/live")
 def live() -> dict[str, Any]:
     return {"status": "ok", **_base()}
+
+
+@router.api_route("/health/keepalive", methods=["GET", "HEAD"])
+def keepalive() -> dict[str, str]:
+    """Cheap ping for uptime monitors. UptimeRobot sends HEAD by default, so HEAD must answer 200."""
+    return {"status": "ok"}
 
 
 @router.get("/health/ready")

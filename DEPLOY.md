@@ -66,7 +66,12 @@ variables in Vercel, and put the Vercel URL in the API's `CORS_ORIGINS`.
 
 Free-plan limits: the instance sleeps after 15 minutes idle (first request then takes ~1 minute),
 has 512 MB of memory (hence `WEB_CONCURRENCY=1`), and its disk is wiped on every deploy, so agent
-checkpoints only survive until the next deploy. A paid plan can add a disk mounted at `/app/checkpoints`.
+checkpoints only survive until the next deploy.
+
+To keep the free API awake, add an UptimeRobot **HTTP(s)** monitor on
+`https://<api>.onrender.com/health/keepalive` every 5 minutes. It answers GET and HEAD with 200 and checks
+nothing else, so it is cheap and is left out of the access log. (Render's free plan allows 750 instance
+hours a month, enough for one service running all month.) A paid plan can add a disk mounted at `/app/checkpoints`.
 
 ## LLM: Amazon Bedrock (Nova Lite), Gemini as fallback
 
