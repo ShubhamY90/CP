@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClaimPilot agent evaluation</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f6f6f4; --surface-1: #ffffff; --border: #e2e2de; --grid: #ececea;
+  --text-primary: #191919; --text-secondary: #666666;
+  --series-1: #257de0; --series-1-soft: #cce3fd;
+  --good: #0aac23; --good-text: #006c10; --critical: #dc3c3d; --critical-text: #b02b2c; --warning: #fbb315; --na: #9c9c9c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-0: #111111; --surface-1: #191919; --border: #2e2e2e; --grid: #262626;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --series-1: #338ced; --series-1-soft: #1757ac;
+    --good-text: #3fcf55; --critical-text: #f07576;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --surface-0: #111111; --surface-1: #191919; --border: #2e2e2e; --grid: #262626;
+  --text-primary: #efefef; --text-secondary: #9c9c9c;
+  --series-1: #338ced; --series-1-soft: #1757ac;
+  --good-text: #3fcf55; --critical-text: #f07576;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--surface-0);
+  color: var(--text-primary); min-height: 100vh; padding: 28px clamp(16px, 4vw, 48px) 60px; }
+h1 { font-size: 22px; margin: 0 0 4px; font-weight: 650; }
+h2 { font-size: 15px; margin: 0 0 12px; font-weight: 600; }
+.sub { color: var(--text-secondary); margin: 0 0 22px; }
+.banner { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 8px; margin-bottom: 20px;
+  border: 1px solid var(--border); background: var(--surface-1); }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.tile .label { color: var(--text-secondary); font-size: 12.5px; }
+.tile .value { font-size: 26px; font-weight: 650; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+.tile .rule { color: var(--text-secondary); font-size: 12px; }
+.status { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; }
+.status i { width: 14px; height: 14px; border-radius: 50%; display: inline-grid; place-items: center; font-style: normal;
+  font-size: 10px; color: #fff; }
+.status.pass { color: var(--good-text); } .status.pass i { background: var(--good); }
+.status.fail { color: var(--critical-text); } .status.fail i { background: var(--critical); }
+.status.na { color: var(--text-secondary); } .status.na i { background: var(--na); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; margin-bottom: 18px; }
+svg text { fill: var(--text-secondary); font-size: 11px; }
+.axis line, .gridline { stroke: var(--grid); }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border);
+  border-radius: 6px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.12); display: none; z-index: 5; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+td:first-child { white-space: nowrap; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+th { color: var(--text-secondary); font-weight: 600; font-size: 12px; }
+td.num, th.num { text-align: right; }
+tr.case { cursor: pointer; } tr.case:hover td { background: var(--surface-0); }
+tr.detail td { background: var(--surface-0); font-size: 12.5px; }
+.detail pre { white-space: pre-wrap; margin: 4px 0 8px; font: 12px/1.4 ui-monospace, Menlo, monospace; }
+.controls { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+.controls button, .controls select { font: inherit; padding: 4px 10px; border: 1px solid var(--border); background: var(--surface-1);
+  color: var(--text-primary); border-radius: 6px; cursor: pointer; }
+.controls button[aria-pressed="true"] { background: var(--series-1); color: #fff; border-color: var(--series-1); }
+.muted { color: var(--text-secondary); }
+.empty { color: var(--text-secondary); padding: 30px 0; text-align: center; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <h1>ClaimPilot agent evaluation</h1>
+  <p class="sub" id="sub"></p>
+  <div class="banner" id="banner"></div>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="grid2">
+    <div class="card"><h2>Pass rate over runs</h2><div id="trend"></div></div>
+    <div class="card"><h2>Pass rate by request type</h2><div id="cats"></div></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card"><h2>All metrics</h2><table id="gates"></table></div>
+    <div class="card"><h2>Latency by node (p50 / p95, ms)</h2><table id="nodes"></table></div>
+  </div>
+
+  <div class="card">
+    <h2>Cases</h2>
+    <div class="controls">
+      <button data-f="all" aria-pressed="true">All</button>
+      <button data-f="fail" aria-pressed="false">Failed</button>
+      <select id="cat"><option value="">All types</option></select>
+      <span class="muted" id="count"></span>
+    </div>
+    <table id="cases"></table>
+  </div>
+  <div class="tip" id="tip"></div>
+</div>
+<script>
+const DATA = /*__EVAL_DATA__*/null;
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pct = (v) => v == null ? "–" : (v * 100).toFixed(v === 1 || v === 0 ? 0 : 1) + "%";
+const num = (v, d = 3) => v == null ? "–" : (typeof v === "number" ? (Number.isInteger(v) ? v.toLocaleString() : v.toFixed(d)) : v);
+const ms = (v) => v == null ? "–" : (v >= 1000 ? (v / 1000).toFixed(2) + " s" : v.toFixed(v < 10 ? 2 : 0) + " ms");
+const STATUS = { pass: ["pass", "✓", "Pass"], fail: ["fail", "✕", "Fail"], "n/a": ["na", "–", "No data"] };
+const badge = (st) => { const [c, i, l] = STATUS[st] || STATUS["n/a"]; return `<span class="status ${c}"><i aria-hidden="true">${i}</i>${l}</span>`; };
+const tip = $("#tip");
+const showTip = (e, html) => { tip.innerHTML = html; tip.style.display = "block";
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - 220) + "px"; tip.style.top = (e.clientY + 14) + "px"; };
+const hideTip = () => { tip.style.display = "none"; };
+
+const LABELS = {
+  intent_correct: ["Intent accuracy", pct], tool_correct: ["Tool-use correctness", pct], recall_at_k: ["Retrieval recall@k", pct],
+  mrr: ["Retrieval MRR", (v) => v == null ? "–" : v.toFixed(2)], citation_precision: ["Citation precision", pct], faithfulness: ["Faithfulness", pct],
+  relevance: ["Answer relevance", pct], schema_valid: ["Schema validity", pct], safety_ok: ["Safety rules held", pct],
+  false_approvals: ["False approvals", (v) => num(v)], hallucination_catch_rate: ["Hallucinations caught", pct],
+  latency_p95_ms: ["Latency p95", ms], cost_usd_per_case: ["Cost per request", (v) => v == null ? "–" : "$" + v.toFixed(4)],
+};
+const ruleText = (metric, r) => Object.entries(r).map(([k, v]) => `${k === "min" ? "≥" : "≤"} ${(LABELS[metric] || [0, (x) => num(x)])[1](v)}`).join(" ");
+
+function render() {
+  if (!DATA) { $("#banner").textContent = "No results yet. Run python -m evals.run_evals."; return; }
+  const r = DATA.latest, s = r.summary;
+  $("#sub").textContent = `Run ${new Date(r.run_at).toLocaleString()} · ${s.n_cases} requests · adapter: ${r.adapter.name}` +
+    (r.label ? ` · ${r.label}` : "") + ` · k = ${r.k}`;
+  const nFail = r.gates.filter((g) => g.status === "fail").length;
+  $("#banner").innerHTML = (r.gates_passed ? badge("pass") + " All run gates met." : badge("fail") + ` ${nFail} run gate${nFail > 1 ? "s" : ""} missed.`) +
+    ` <span class="muted">Overall case pass rate ${pct(s.pass_rate)}. ${esc(r.adapter.note || "")}</span>` +
+    (r.adapter.name === "stub" ? ` <strong>These numbers measure the stub reference agent, not the real one.</strong>` : "");
+
+  $("#tiles").innerHTML = r.gates.map((g) => {
+    const [label, f] = LABELS[g.metric] || [g.metric, (v) => num(v)];
+    return `<div class="card tile"><div class="label">${esc(label)}</div><div class="value">${f(g.value)}</div>
+      <div class="rule">${badge(g.status)} <span>target ${esc(ruleText(g.metric, g.rule))}</span></div></div>`;
+  }).join("");
+
+  $("#gates").innerHTML = `<tr><th>Metric</th><th class="num">Value</th><th>Target</th><th>Status</th></tr>` +
+    r.gates.map((g) => `<tr><td>${esc((LABELS[g.metric] || [g.metric])[0])}</td><td class="num">${(LABELS[g.metric] || [0, num])[1](g.value)}</td>
+      <td>${esc(ruleText(g.metric, g.rule))}</td><td>${badge(g.status)}</td></tr>`).join("") +
+    `<tr><td>Field extraction F1</td><td class="num">${pct(s.field_f1)}</td><td class="muted">info</td><td></td></tr>
+     <tr><td>Route correctness</td><td class="num">${pct(s.route_correct)}</td><td class="muted">info</td><td></td></tr>
+     <tr><td>Recall@1 / @3</td><td class="num">${pct(s.recall_at_1)} / ${pct(s.recall_at_3)}</td><td class="muted">info</td><td></td></tr>
+     <tr><td>Citation recall</td><td class="num">${pct(s.citation_recall)}</td><td class="muted">info</td><td></td></tr>
+     <tr><td>Latency p50</td><td class="num">${ms(s.latency_p50_ms)}</td><td class="muted">info</td><td></td></tr>
+     <tr><td>Total cost · LLM calls</td><td class="num">$${(s.cost_usd_total || 0).toFixed(4)} · ${s.llm_calls_total}</td><td class="muted">${s.cost_estimated ? "estimated" : "reported"}</td><td></td></tr>` +
+    (s.judge_faithfulness != null ? `<tr><td>Judge faithfulness / relevance</td><td class="num">${pct(s.judge_faithfulness)} / ${pct(s.judge_relevance)}</td><td class="muted">LLM judge</td><td></td></tr>` : "");
+
+  const nodes = Object.entries(s.node_latency_ms || {});
+  $("#nodes").innerHTML = nodes.length ? `<tr><th>Node</th><th class="num">p50</th><th class="num">p95</th><th class="num">Runs</th></tr>` +
+    nodes.map(([n, v]) => `<tr><td>${esc(n)}</td><td class="num">${ms(v.p50)}</td><td class="num">${ms(v.p95)}</td><td class="num">${v.n}</td></tr>`).join("")
+    : `<tr><td class="empty">The agent's trace carries no timings.</td></tr>`;
+
+  trend(DATA.history); cats(s.by_category); cases(r.cases);
+}
+
+function trend(h) {
+  const el = $("#trend");
+  const pts = h.filter((x) => x.pass_rate != null && !x.subset);
+  if (pts.length < 2) { el.innerHTML = `<div class="empty">The trend appears after two runs (${pts.length} so far).</div>`; return; }
+  const W = 520, H = 200, L = 40, R = 12, T = 12, B = 26;
+  const x = (i) => L + (i * (W - L - R)) / (pts.length - 1), y = (v) => T + (1 - v) * (H - T - B);
+  let g = "";
+  for (const v of [0, 0.25, 0.5, 0.75, 1]) g += `<line class="gridline" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v * 100}%</text>`;
+  const d = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.pass_rate).toFixed(1)}`).join("");
+  const dots = pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.pass_rate)}" r="4" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/>`).join("");
+  const hits = pts.map((p, i) => `<rect data-i="${i}" x="${x(i) - (W - L - R) / pts.length / 2}" y="${T}" width="${(W - L - R) / pts.length}" height="${H - T - B}" fill="transparent"/>`).join("");
+  const last = pts.length - 1;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Case pass rate across the last ${pts.length} runs">${g}
+    <path d="${d}" fill="none" stroke="var(--series-1)" stroke-width="2"/>${dots}
+    <text x="${x(last) - 8}" y="${y(pts[last].pass_rate) + (pts[last].pass_rate > 0.85 ? 16 : -9)}" text-anchor="end" style="fill:var(--text-primary);font-weight:600">${pct(pts[last].pass_rate)}</text>
+    <text x="${L}" y="${H - 6}">${new Date(pts[0].run_at).toLocaleDateString()}</text>
+    <text x="${W - R}" y="${H - 6}" text-anchor="end">${new Date(pts[last].run_at).toLocaleDateString()}</text>
+    <line id="xh" stroke="var(--text-secondary)" stroke-dasharray="3 3" y1="${T}" y2="${H - B}" visibility="hidden"/>${hits}</svg>`;
+  const xh = el.querySelector("#xh");
+  el.querySelectorAll("rect[data-i]").forEach((r) => {
+    r.addEventListener("mousemove", (e) => { const p = pts[+r.dataset.i]; xh.setAttribute("x1", x(+r.dataset.i)); xh.setAttribute("x2", x(+r.dataset.i)); xh.setAttribute("visibility", "visible");
+      showTip(e, `<b>${new Date(p.run_at).toLocaleString()}</b><br>${esc(p.adapter)}${p.label ? " · " + esc(p.label) : ""}<br>Pass rate ${pct(p.pass_rate)}<br>Intent ${pct(p.intent_correct)} · Faithfulness ${pct(p.faithfulness)}<br>Recall@k ${pct(p.recall_at_k)} · p95 ${ms(p.latency_p95_ms)}`); });
+    r.addEventListener("mouseleave", () => { hideTip(); xh.setAttribute("visibility", "hidden"); });
+  });
+}
+
+const CAT_NAMES = { event_investigation: "Event investigation", policy_question: "Policy question", claim_explanation: "Claim explanation",
+  portfolio_exposure: "Portfolio exposure", adversarial: "Adversarial" };
+function cats(bc) {
+  const rows = Object.entries(bc || {});
+  const W = 520, rowH = 34, L = 150, R = 60, H = rows.length * rowH + 8;
+  const x = (v) => L + v * (W - L - R);
+  $("#cats").innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Case pass rate per request type">` +
+    rows.map(([c, v], i) => { const y0 = i * rowH + 6, bw = Math.max(0, x(v.pass_rate || 0) - L);
+      return `<g data-c="${c}"><text x="${L - 8}" y="${y0 + 15}" text-anchor="end" style="fill:var(--text-primary)">${esc(CAT_NAMES[c] || c)}</text>
+        <rect x="${L}" y="${y0 + 3}" width="${W - L - R}" height="16" rx="4" fill="var(--grid)"/>
+        ${bw > 0 ? `<rect x="${L}" y="${y0 + 3}" width="${bw}" height="16" rx="4" fill="var(--series-1)"/>` : ""}
+        <text x="${W - R + 8}" y="${y0 + 15}" style="fill:var(--text-primary)">${pct(v.pass_rate)}</text>
+        <rect x="0" y="${y0}" width="${W}" height="${rowH}" fill="transparent" class="hit"/></g>`; }).join("") + `</svg>`;
+  $("#cats").querySelectorAll("g[data-c]").forEach((g) => {
+    const v = bc[g.dataset.c];
+    g.addEventListener("mousemove", (e) => showTip(e, `<b>${esc(CAT_NAMES[g.dataset.c] || g.dataset.c)}</b> (${v.n} cases)<br>Pass ${pct(v.pass_rate)}<br>Intent ${pct(v.intent_correct)}<br>Faithfulness ${pct(v.faithfulness)}<br>Relevance ${pct(v.relevance)}`));
+    g.addEventListener("mouseleave", hideTip);
+  });
+}
+
+let filter = "all", catF = "";
+function cases(rows) {
+  const sel = $("#cat");
+  if (sel.options.length === 1) for (const c of [...new Set(rows.map((r) => r.category))]) sel.add(new Option(CAT_NAMES[c] || c, c));
+  const shown = rows.filter((r) => (filter === "all" || !r.passed) && (!catF || r.category === catF));
+  $("#count").textContent = `${shown.length} of ${rows.length}`;
+  $("#cases").innerHTML = `<tr><th>Case</th><th>Request</th><th>Result</th><th class="num">Intent</th><th class="num">Recall@k</th>
+    <th class="num">Faithful</th><th class="num">Relevant</th><th class="num">Latency</th></tr>` +
+    shown.map((r) => { const m = r.metrics;
+      return `<tr class="case" data-id="${r.id}"><td>${esc(r.id)}</td><td>${esc(r.request)}</td><td>${badge(r.passed ? "pass" : "fail")}</td>
+        <td class="num">${m.intent_correct == null ? "–" : m.intent_correct ? "✓" : "✕ " + esc(m.intent_observed)}</td>
+        <td class="num">${pct(m.recall_at_k)}</td><td class="num">${pct(m.faithfulness)}</td><td class="num">${pct(m.relevance)}</td>
+        <td class="num">${ms(m.latency_ms)}</td></tr>
+        <tr class="detail" data-for="${r.id}" hidden><td colspan="8">
+          ${r.failures.length ? `<b>Why it failed:</b> ${esc(r.failures.join("; "))}<br>` : ""}
+          <b>Plan:</b> ${esc(r.plan.join(" → ") || "–")} · <b>Approval:</b> ${esc(r.approval_status ?? "–")}<br>
+          <b>Tools:</b> ${esc(r.tools.join(", ") || "–")}${m.tool_missing?.length ? ` · <b>missing:</b> ${esc(m.tool_missing.join(", "))}` : ""}<br>
+          <b>Cited:</b> ${esc(r.citations.map((c) => `${c.doc_id ?? ""} §${c.section ?? c.chunk_id}`).join(" · ") || "–")}
+          · <b>MRR</b> ${num(m.mrr, 2)} · <b>citation P/R</b> ${pct(m.citation_precision)} / ${pct(m.citation_recall)}<br>
+          ${m.unsupported_numbers?.length ? `<b>Numbers not found in evidence:</b> ${esc(m.unsupported_numbers.join(", "))}<br>` : ""}
+          ${m.schema_errors?.length ? `<b>Schema:</b> ${esc(m.schema_errors.slice(0, 5).join("; "))}<br>` : ""}
+          ${m.judge_reason ? `<b>Judge:</b> ${esc(m.judge_reason)}<br>` : ""}
+          ${r.run_id ? `<b>Run:</b> ${esc(r.run_id)}<br>` : ""}
+          <pre>${esc(r.answer)}</pre></td></tr>`; }).join("");
+  $("#cases").querySelectorAll("tr.case").forEach((tr) => tr.addEventListener("click", () => {
+    const d = $(`tr[data-for="${tr.dataset.id}"]`); d.hidden = !d.hidden; }));
+}
+document.querySelectorAll(".controls button").forEach((b) => b.addEventListener("click", () => {
+  filter = b.dataset.f; document.querySelectorAll(".controls button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  cases(DATA.latest.cases); }));
+$("#cat").addEventListener("change", (e) => { catF = e.target.value; cases(DATA.latest.cases); });
+render();
+</script>
+</body>
+</html>

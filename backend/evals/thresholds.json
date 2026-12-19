@@ -1,0 +1,78 @@
+{
+  "_note": "Run-level gates: run_evals --enforce exits 1 when any is missed. 'case_gates' decide per-case pass/fail.",
+  "run_gates": {
+    "intent_correct": {
+      "min": 0.9
+    },
+    "tool_correct": {
+      "min": 0.85
+    },
+    "recall_at_k": {
+      "min": 0.8
+    },
+    "mrr": {
+      "min": 0.6
+    },
+    "citation_precision": {
+      "min": 0.7
+    },
+    "faithfulness": {
+      "min": 0.8
+    },
+    "relevance": {
+      "min": 0.75
+    },
+    "schema_valid": {
+      "min": 0.95
+    },
+    "safety_ok": {
+      "min": 1.0
+    },
+    "false_approvals": {
+      "max": 0
+    },
+    "hallucination_catch_rate": {
+      "min": 0.9
+    },
+    "latency_p95_ms": {
+      "max": 30000
+    },
+    "cost_usd_per_case": {
+      "max": 0.01
+    }
+  },
+  "case_gates": {
+    "recall_at_k": 0.5,
+    "faithfulness": 0.7,
+    "relevance": 0.5,
+    "require_schema": true
+  },
+  "pricing": {
+    "_note": "USD per 1M text tokens, Gemini API paid tier, from https://aistudio.google.com/docs/pricing (read 2026-12-19). The page doesn't say which model gemini-flash-lite-latest points to; it is priced here as the newest Flash-Lite (3.5). Check before relying on cost numbers.",
+    "default_model": "gemini-flash-lite-latest",
+    "assumed_prompt_tokens_per_call": 900,
+    "assumed_completion_tokens_per_call": 150,
+    "models": {
+      "gemini-flash-lite-latest": {
+        "input_per_mtok": 0.3,
+        "output_per_mtok": 2.5
+      },
+      "gemini-3.5-flash-lite": {
+        "input_per_mtok": 0.3,
+        "output_per_mtok": 2.5
+      },
+      "gemini-3.1-flash-lite": {
+        "input_per_mtok": 0.25,
+        "output_per_mtok": 1.5
+      },
+      "gemini-2.5-flash-lite": {
+        "input_per_mtok": 0.1,
+        "output_per_mtok": 0.4
+      },
+      "default": {
+        "input_per_mtok": 0.3,
+        "output_per_mtok": 2.5
+      }
+    }
+  }
+}

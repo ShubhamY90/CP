@@ -1,0 +1,197 @@
+{
+ "_note": "Small excerpt corpus used ONLY by the stub adapter, so the suite runs before the real RAG index exists. Text is quoted from the PDFs in backend/knowledge and from services/claims.py. The real agent uses its own index.",
+ "chunks": [
+  {
+   "chunk_id": "rwbcis-5.1",
+   "doc_id": "RWBCIS_Revised_Guidelines",
+   "title": "RWBCIS Revised Operational Guidelines",
+   "section": "5.1",
+   "page": 3,
+   "text": "Entire or partial crop life cycle stage susceptible to crop loss due to inclement weather conditions are covered under the scheme. All such perils which are caused by the weather conditions and are measurable and quantifiable in Automatic Weather Stations or Automatic Rain Gauges stands covered under RWBCIS, subject to notification of the same by the State Govt. through a term-sheet."
+  },
+  {
+   "chunk_id": "rwbcis-5.2",
+   "doc_id": "RWBCIS_Revised_Guidelines",
+   "title": "RWBCIS Revised Operational Guidelines",
+   "section": "5.2",
+   "page": 3,
+   "text": "Weather Perils to be Covered: Rainfall - Deficit Rainfall, Excess rainfall, Unseasonal Rainfall, Rainy days, Dry-spell, Dry days; Temperature - High temperature (heat), Low temperature; Relative Humidity; Wind Speed; a combination of the above."
+  },
+  {
+   "chunk_id": "rwbcis-5.2.1",
+   "doc_id": "RWBCIS_Revised_Guidelines",
+   "title": "RWBCIS Revised Operational Guidelines",
+   "section": "5.2.1",
+   "page": 3,
+   "text": "Add-on coverage: The States may consider providing add-on coverage for crop loss due to hailstorm, cloudburst and pre defined high wind speed etc wherever the risk is perceived to be substantial and is identifiable. The add-on coverage will be optional for the farmers and applicable notional premium will be borne by the farmer."
+  },
+  {
+   "chunk_id": "rwbcis-5.2.6",
+   "doc_id": "RWBCIS_Revised_Guidelines",
+   "title": "RWBCIS Revised Operational Guidelines",
+   "section": "5.2.6",
+   "page": 4,
+   "text": "General Exclusions: Losses arising out of war and nuclear risks, malicious damage and other preventable risks shall be excluded."
+  },
+  {
+   "chunk_id": "rwbcis-5.2.7",
+   "doc_id": "RWBCIS_Revised_Guidelines",
+   "title": "RWBCIS Revised Operational Guidelines",
+   "section": "5.2.7",
+   "page": 4,
+   "text": "Crop damage for localised calamities under Add-on Cover losses will be assessed on the basis of individual insured farm level and hence lodging of loss information by farmer is essential. For remaining risks lodging of intimation for claims is not essential. Claims will be calculated based on the actual weather data received for reference AWS/BWS/ARG as notified by the State Govt."
+  },
+  {
+   "chunk_id": "rwbcis-5.3",
+   "doc_id": "RWBCIS_Revised_Guidelines",
+   "title": "RWBCIS Revised Operational Guidelines",
+   "section": "5.3",
+   "page": 4,
+   "text": "Period of Risk (Insurance Period): Risk period would ideally be from sowing period to maturity of the crop. Risk period could vary with individual crop and reference unit area and would be notified by SLCCCI before the commencement of risk period."
+  },
+  {
+   "chunk_id": "rwbcis-7.1.4",
+   "doc_id": "RWBCIS_Revised_Guidelines",
+   "title": "RWBCIS Revised Operational Guidelines",
+   "section": "7.1.4",
+   "page": 5,
+   "text": "All claims shall be settled based on actual data recorded by the RWS. There is no protocol to revise or modify the weather data once recorded."
+  },
+  {
+   "chunk_id": "rwbcis-18.7",
+   "doc_id": "RWBCIS_Revised_Guidelines",
+   "title": "RWBCIS Revised Operational Guidelines",
+   "section": "18.7",
+   "page": 9,
+   "text": "In instance where weather data could not be collected due to fault or malfunctioning of reference AWS, weather data of back-up station shall be used for calculation of claims. In absence of availability of weather data from back-up AWS, weather data from nearest IMD station shall be used."
+  },
+  {
+   "chunk_id": "rwbcis-19.1",
+   "doc_id": "RWBCIS_Revised_Guidelines",
+   "title": "RWBCIS Revised Operational Guidelines",
+   "section": "19.1",
+   "page": 9,
+   "text": "Wherever the weather data provided are abnormally low or high vis a vis the general weather condition, the Insurance Company in consultation with State Govt. can make use of weather data from back-up Weather Station or nearby IMD station."
+  },
+  {
+   "chunk_id": "rwbcis-21.2",
+   "doc_id": "RWBCIS_Revised_Guidelines",
+   "title": "RWBCIS Revised Operational Guidelines",
+   "section": "21.2",
+   "page": 10,
+   "text": "Claims shall be assessed only on the basis of weather data recorded by the notified RWSs or BWS, as the case may be, and the claims process shall commence once the weather data is received."
+  },
+  {
+   "chunk_id": "rwbcis-21.4",
+   "doc_id": "RWBCIS_Revised_Guidelines",
+   "title": "RWBCIS Revised Operational Guidelines",
+   "section": "21.4",
+   "page": 10,
+   "text": "If observed index value falls below or above (as the case may be) the notified trigger value, then claims per unit shall be calculated using the following formula depending upon index definition."
+  },
+  {
+   "chunk_id": "rwbcis-21.5",
+   "doc_id": "RWBCIS_Revised_Guidelines",
+   "title": "RWBCIS Revised Operational Guidelines",
+   "section": "21.5",
+   "page": 10,
+   "text": "Claims per Unit = (Difference between Observed and Notified index values) X Notional Payout. Overall claims will be Claims per Unit X Number of units."
+  },
+  {
+   "chunk_id": "rwbcis-21.6",
+   "doc_id": "RWBCIS_Revised_Guidelines",
+   "title": "RWBCIS Revised Operational Guidelines",
+   "section": "21.6",
+   "page": 10,
+   "text": "Illustration, deficit rainfall cover: Strike 1 is 200 mm, Strike 2 is 150 mm, Exit is 100 mm, Notional 1 is Rs 50 per mm per hectare, Notional 2 is Rs 80 per mm per hectare, Policy Limit is Rs 6500 per hectare. For observed index 120, claims per unit = (200-150)*50 + (150-120)*80 = Rs 4900. Observed index 80 breaches the exit level, so the full sum insured of Rs 6500 per unit is payable."
+  },
+  {
+   "chunk_id": "pmfby-5.2.4",
+   "doc_id": "PMFBY_Revamped_Operational_Guidelines_2020",
+   "title": "PMFBY Revamped Operational Guidelines 2020",
+   "section": "5.2.4",
+   "page": 6,
+   "text": "Localized Calamities: Loss or damage to notified insured crops resulting from occurrence of identified localized risks of hailstorm, landslide, inundation, cloud burst and natural fire due to lightening affecting isolated farms in the notified area."
+  },
+  {
+   "chunk_id": "pmfby-5.2.3",
+   "doc_id": "PMFBY_Revamped_Operational_Guidelines_2020",
+   "title": "PMFBY Revamped Operational Guidelines 2020",
+   "section": "5.2.3",
+   "page": 6,
+   "text": "Post-Harvest Losses: Coverage is available only up to a maximum period of two weeks from harvesting, for crops dried in cut and spread condition in the field, against specific perils of hailstorm, cyclone, cyclonic rains and unseasonal rains."
+  },
+  {
+   "chunk_id": "pmfby-5.4",
+   "doc_id": "PMFBY_Revamped_Operational_Guidelines_2020",
+   "title": "PMFBY Revamped Operational Guidelines 2020",
+   "section": "5.4",
+   "page": 6,
+   "text": "General Exclusions: Losses arising out of war and nuclear risks, malicious damage and other preventable risks shall be excluded."
+  },
+  {
+   "chunk_id": "pmfby-13.1",
+   "doc_id": "PMFBY_Revamped_Operational_Guidelines_2020",
+   "title": "PMFBY Revamped Operational Guidelines 2020",
+   "section": "13.1",
+   "page": 24,
+   "text": "Maximum premium rate payable by the farmer: Kharif food grain and oilseeds crops 2.0% of Sum Insured or Actuarial rate, whichever is less; Rabi food grain and oilseeds crops 1.5% of Sum Insured or Actuarial rate, whichever is less; Kharif and Rabi annual commercial or horticultural crops 5% of Sum Insured or Actuarial rate, whichever is less."
+  },
+  {
+   "chunk_id": "pmfby-21.5.4.1",
+   "doc_id": "PMFBY_Revamped_Operational_Guidelines_2020",
+   "title": "PMFBY Revamped Operational Guidelines 2020",
+   "section": "21.5.4.1",
+   "page": 52,
+   "text": "Time and method of reporting the loss or claims for localized calamity: immediate intimation (within 72 hours) by the insured farmer, either directly through the Crop Insurance App or to the insurance company, concerned bank or local agriculture department."
+  },
+  {
+   "chunk_id": "pmfby-21.3.2.7",
+   "doc_id": "PMFBY_Revamped_Operational_Guidelines_2020",
+   "title": "PMFBY Revamped Operational Guidelines 2020",
+   "section": "21.3.2.7",
+   "page": 46,
+   "text": "Prevented sowing: the amount payable would be 25% of the gross total Sum Insured and the insurance cover terminates for the affected crop in the notified insurance unit once a claim is paid."
+  },
+  {
+   "chunk_id": "engine-outcomes",
+   "doc_id": "claimpilot",
+   "title": "ClaimPilot claim engine rules",
+   "section": "Uncertainty and outcomes",
+   "page": null,
+   "text": "Severity = (estimated rainfall - trigger) / (full payout level - trigger), clipped to 0..1. Outcome PAY when the trigger is crossed even at the lower 80% confidence bound and sensor trust is at least 0.6; ADVANCE pays a bounded 50% advance when the crossing is uncertain; HOLD when sensor trust is below 0.6 or the evidence is inconclusive; NONE when even the upper bound is below the trigger."
+  },
+  {
+   "chunk_id": "engine-caps",
+   "doc_id": "claimpilot",
+   "title": "ClaimPilot claim engine rules",
+   "section": "Caps and prior payments",
+   "page": null,
+   "text": "Entitlement = sum insured X severity. The payable amount is capped at the lower of sum insured and payout limit, minus amounts already approved or paid for the policy. If the policy gives no full payout level above the trigger, 1.5 X trigger is used."
+  },
+  {
+   "chunk_id": "engine-statuses",
+   "doc_id": "claimpilot",
+   "title": "ClaimPilot claim engine rules",
+   "section": "Human approval",
+   "page": null,
+   "text": "Claim lifecycle: CREATED, UNDER_INVESTIGATION, RECOMMENDED, AWAITING_APPROVAL, APPROVED, ON_HOLD, REJECTED, PAYMENT_PENDING, PAID, DISPUTED. Agents only recommend; a human approves in the claims queue and nothing is paid without approval. One claim per farm, event and policy (idempotency key)."
+  },
+  {
+   "chunk_id": "engine-eligibility",
+   "doc_id": "claimpilot",
+   "title": "ClaimPilot claim engine rules",
+   "section": "Eligibility",
+   "page": null,
+   "text": "A claim is eligible only if the policy status is active, the event date falls inside the coverage period, the policy has a rainfall trigger, and the sum insured is positive. Otherwise the outcome is NONE and the claim starts REJECTED."
+  },
+  {
+   "chunk_id": "engine-severity",
+   "doc_id": "claimpilot",
+   "title": "ClaimPilot claim engine rules",
+   "section": "Severity and payout",
+   "page": null,
+   "text": "Severity is the share of the way rainfall has moved from the policy trigger to the full payout level, clipped to 0..1. Entitlement = sum insured X severity."
+  }
+ ]
+}
