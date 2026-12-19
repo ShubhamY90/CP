@@ -1,0 +1,64 @@
+rules_version = '2';
+
+// The browser talks to Firestore only for a user's own profile docs and a few reads.
+// Everything about money (claims, payments, agent runs, audit) goes through the backend,
+// which uses the Admin SDK and bypasses these rules. Anything not matched below is denied.
+//
+// Roles come from the Firebase token's custom claims (set by scripts/set_role.py or the
+// admin endpoint), never from a document the user can write.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function role() { return request.auth.token.get('role', 'farmer'); }
+    function isStaff() { return signedIn() && role() in ['insurer', 'admin', 'auditor']; }
+    function canWritePolicies() { return signedIn() && role() in ['insurer', 'admin']; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function changed() {
+      return request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys();
+    }
+
+    // Profile only. Nobody can write a role here: the backend ignores this field anyway.
+    match /users/{uid} {
+      allow read: if isMe(uid) || isStaff();
+      allow create, update: if isMe(uid) && !changed().hasAny(['role']);
+      allow delete: if false;
+    }
+
+    // A farmer's own profile, keyed by their uid.
+    match /farmer_profiles/{pid} {
+      allow read: if isStaff() || (signedIn() && resource.data.firebase_uid == request.auth.uid);
+      allow create: if isMe(pid) && request.resource.data.firebase_uid == request.auth.uid;
+      allow update: if isMe(pid) && !changed().hasAny(['firebase_uid']);
+      allow delete: if false;
+    }
+
+    // Directory entry the backend fills in (farm ids, counts); the farmer may set name and email.
+    match /farmers/{fid} {
+      allow read: if isMe(fid) || isStaff();
+      allow create, update: if isMe(fid)
+        && changed().hasOnly(['farmer_id', 'farmer_uid', 'email', 'full_name', 'updated_at']);
+      allow delete: if false;
+    }
+
+    // Farms are written by the backend (it checks the farmer owns the profile).
+    match /farms/{farmId} {
+      allow read: if isStaff() || (signedIn() && resource.data.farmer_uid == request.auth.uid);
+      allow write: if false;
+    }
+
+    match /policies/{policyId} {
+      allow read: if isStaff() || (signedIn() && resource.data.farmer_profile_id is string
+        && get(/databases/$(database)/documents/farmer_profiles/$(resource.data.farmer_profile_id)).data.firebase_uid
+           == request.auth.uid);
+      allow create, update: if canWritePolicies();
+      allow delete: if false;
+    }
+
+    // claims, payments, premium_payments, agent_runs, audit logs, role_changes, everything else:
+    // no client access at all.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
