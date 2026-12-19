@@ -222,6 +222,20 @@ def _complete(req: BusinessRequest) -> BusinessRequest:
     return req
 
 
+def merge_follow_up(original: Optional[str], reply: str) -> str:
+    """The reply to a clarifying question ("Which district?" → "nagpur") continues the pending request.
+
+    A reply that is a complete request on its own (or asks for something forbidden) is taken as it is."""
+    reply = (reply or "").strip()
+    original = (original or "").strip()
+    if not original:
+        return reply[:MAX_CHARS]
+    alone = parse_rules(reply)
+    if _FORBIDDEN.search(reply) or (alone.intent != "out_of_scope" and not alone.missing_fields):
+        return reply[:MAX_CHARS]
+    return f"{original.rstrip(' .,?!')}, {reply}"[:MAX_CHARS]
+
+
 SYSTEM = (
     "You classify requests sent to a parametric crop-insurance claims assistant. Extract fields ONLY if they are "
     "written in the request; never guess. intent is one of: investigate_event (a weather event and which insured farms "

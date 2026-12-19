@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
-import { askClaimPilot, executeAction, type Citation, type RequestRun, type SiteAction } from "../../api/agents";
+import { askClaimPilot, executeAction, pendingRequest, type Citation, type RequestRun, type SiteAction } from "../../api/agents";
 
 type Pending = "open" | "running" | "done" | "cancelled";
 type Msg =
@@ -54,7 +54,7 @@ function toMessage(run: RequestRun): Msg {
     citations: run.citations,
     note: run.status === "awaiting_human" && proposed > 0
       ? `${proposed} claim(s) need a person's decision before they reach the claims queue.`
-      : undefined,
+      : a?.note,
     runId: run.status === "awaiting_human" ? run.id : undefined,
     links, write, state: write ? "open" : undefined,
   };
@@ -68,6 +68,8 @@ export default function ChatBubble() {
   const [busy, setBusy] = useState(false);
   const [input, setInput] = useState("");
   const [msgs, setMsgs] = useState<Msg[]>([]);
+  // When the agent asked a question ("Which district?"), the next message answers it.
+  const [pending, setPending] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
 
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs, busy]);
@@ -86,7 +88,8 @@ export default function ChatBubble() {
     setMsgs((m) => [...m, { from: "user", text: q }]);
     setBusy(true);
     try {
-      const run = await askClaimPilot(q);
+      const run = await askClaimPilot(q, pending);
+      setPending(pendingRequest(run));
       const msg = toMessage(run);
       const go = (run.actions ?? []).find((a) => a.kind === "read" && a.auto && a.path);
       if (go?.path && msg.from === "bot") {

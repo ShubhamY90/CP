@@ -9,7 +9,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { executeAction, streamRequest, type LiveEvent, type RequestRun, type RequestTraceStep, type SiteAction } from "../../../api/agents";
+import { executeAction, pendingRequest, streamRequest, type LiveEvent, type RequestRun, type RequestTraceStep, type SiteAction } from "../../../api/agents";
 
 export interface LiveHighlights { affected: string[]; proposed: string[]; checked: string[] }
 
@@ -118,6 +118,7 @@ export default function LiveAgentPanel({ onHighlight, onClose }: {
   async function ask(q: string) {
     const t = q.trim();
     if (!t || running) return;
+    const follow = pendingRequest(run);   // answering the agent's question: merge into the pending request
     abort.current?.abort();
     abort.current = new AbortController();
     queue.current = [];
@@ -126,7 +127,7 @@ export default function LiveAgentPanel({ onHighlight, onClose }: {
     highlight({ affected: [], proposed: [], checked: [] });
     startPacer();
     try {
-      await streamRequest(t, (e) => queue.current.push(e), abort.current.signal);
+      await streamRequest(t, (e) => queue.current.push(e), abort.current.signal, follow);
     } catch (err) {
       if ((err as Error).name !== "AbortError") queue.current.push({ type: "error", detail: err instanceof Error ? err.message : "The live run failed" });
     }

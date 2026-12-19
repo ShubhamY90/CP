@@ -14,6 +14,7 @@ Agents investigate, explain and recommend. A person decides; the claim engine se
 import importlib
 import json
 import logging
+import re
 import queue as queue_mod
 import threading
 from typing import Optional
@@ -43,7 +44,12 @@ ACT_ROLES = (UserRole.insurer, UserRole.admin)
 
 
 class RequestIn(BaseModel):
-    text: str = Field(min_length=3, max_length=2000)
+    text: str = Field(min_length=1, max_length=2000)
+    # The request a clarifying question was about: the reply ("nagpur") is merged into it.
+    follow_up_to: Optional[str] = Field(default=None, max_length=2000)
+
+    def merged(self) -> str:
+        return intake_mod.merge_follow_up(self.follow_up_to, self.text)
 
 
 class DecisionIn(BaseModel):
@@ -89,9 +95,10 @@ def status(current_user=Depends(require_role(*READ_ROLES))):
 @router.post("/request")
 def request(body: RequestIn, current_user=Depends(require_role(*ACT_ROLES))):
     _index_policies()
-    result = run_request(body.text, checkpointer=agent_graph.get_checkpointer(), **_deps())
+    text = body.merged()
+    result = run_request(text, checkpointer=agent_graph.get_checkpointer(), **_deps())
     result["created_by"] = current_user.uid
-    return _save(result, current_user.uid)
+    return _general(_save(result, current_user.uid), text)
 
 
 def _sse(event: dict) -> str:
@@ -107,14 +114,15 @@ def request_stream(body: RequestIn, current_user=Depends(require_role(*ACT_ROLES
 
     def work() -> None:
         try:
-            site = _site_plan(body.text, current_user)
+            text = body.merged()
+            site = _site_plan(text, current_user)
             if site is not None:
                 events.put({"type": "result", "run": site})
                 return
             _index_policies()
-            result = run_request(body.text, checkpointer=agent_graph.get_checkpointer(), on_event=events.put, **_deps())
+            result = run_request(text, checkpointer=agent_graph.get_checkpointer(), on_event=events.put, **_deps())
             result["created_by"] = current_user.uid
-            result = _save(result, current_user.uid)
+            result = _general(_save(result, current_user.uid), text)
             offer = site_actions.review_action(result, role)
             result["actions"] = [offer] if offer else []
             events.put({"type": "result", "run": result})
@@ -281,12 +289,43 @@ def _site_plan(text: str, user) -> Optional[dict]:
             "plan": ["site_action"], "route": ["site_action"]}
 
 
+GENERAL_SYSTEM = (
+    "You are ClaimPilot's assistant inside a crop-insurance claims app. The person asked something outside the "
+    "app's crop-insurance documents. Answer it helpfully and briefly (at most 120 words). Do NOT state any fact "
+    "about a specific claim, farm, policy, payout amount or a person's account, and never say a claim is approved, "
+    "paid or rejected: for those, tell them to ask about that claim or open the Claims page. "
+    'Reply with a JSON object {"answer": "<plain text>"}.'
+)
+GENERAL_NOTE = "General answer from the language model. It is not from the scheme documents or your claim data."
+_RECORD_REF = re.compile(r"\b(CLM|POL|FARM)[-_]?\w*\d", re.I)
+
+
+def _general(result: dict, text: str) -> dict:
+    """An off-topic question gets a plain answer instead of a refusal. Requests to approve, pay, delete or change
+    access keep their refusal, and a general answer that names a claim, policy or farm record is not shown."""
+    req = result.get("request") or {}
+    if result.get("status") != "out_of_scope" or req.get("intent") != "out_of_scope":
+        return result
+    if intake_mod._FORBIDDEN.search(text) or not llm_mod.configured():
+        return result
+    out = llm_mod.chat_json(GENERAL_SYSTEM, text[:2000], max_tokens=400)
+    answer = str((out or {}).get("answer") or "").strip()
+    if not answer or _RECORD_REF.search(answer):
+        return result
+    return {**result, "status": "completed", "refusal": None,
+            "request": {**req, "intent": "general"},
+            "answer": {"summary": "", "text": answer, "citations": [], "unanswerable": False, "source": "llm_general",
+                       "checks": [], "note": GENERAL_NOTE},
+            "citations": [], "plan": ["general_answer"], "route": ["general_answer"]}
+
+
 @router.post("/ask")
 def ask(body: RequestIn, current_user=Depends(get_current_user)):
     """Chat bubble. Insurers and admins get the full request agent. Everyone else (farmers, auditors) gets
     cited answers from the scheme documents and the ClaimPilot rules only: no investigations, no claim
     data, no policy term sheets, nothing that changes anything."""
-    site = _site_plan(body.text, current_user)
+    text = body.merged()
+    site = _site_plan(text, current_user)
     if site is not None:
         return site
     if current_user.role in (UserRole.insurer.value, UserRole.admin.value):
@@ -294,18 +333,18 @@ def ask(body: RequestIn, current_user=Depends(get_current_user)):
         offer = site_actions.review_action(result, _role(current_user))
         result["actions"] = [offer] if offer else []
         return result
-    parsed = intake_mod.parse_rules(body.text)
+    parsed = intake_mod.parse_rules(text)
     if parsed.refusal:
-        return _short(body.text, refusal=parsed.refusal, status="out_of_scope", intent=parsed.intent)
+        return _general(_short(text, refusal=parsed.refusal, status="out_of_scope", intent=parsed.intent), text)
     if parsed.intent != "policy_question":
-        return _short(body.text, refusal=_NOT_FOR_YOU.get(parsed.intent), status="out_of_scope", intent=parsed.intent)
-    hits = retriever.search(body.text, k=6, doc_ids=agent_graph._named_docs(body.text) or PUBLIC_DOCS)
+        return _short(text, refusal=_NOT_FOR_YOU.get(parsed.intent), status="out_of_scope", intent=parsed.intent)
+    hits = retriever.search(text, k=6, doc_ids=agent_graph._named_docs(text) or PUBLIC_DOCS)
     hits = [h for h in hits if h["doc_id"] in PUBLIC_DOCS]
-    rendered = answer_mod.render(answer_mod.compose(body.text, hits, abstain=True))
+    rendered = answer_mod.render(answer_mod.compose(text, hits, abstain=True))
     by_id = {h["chunk_id"]: h for h in hits}
     citations = [{k: by_id[c].get(k) for k in ("chunk_id", "doc_id", "title", "page", "section", "source")}
                  | {"text": by_id[c]["text"][:700]} for c in rendered["citations"] if c in by_id]
-    return {"status": "completed", "request": {"intent": "policy_question", "text": body.text},
+    return {"status": "completed", "request": {"intent": "policy_question", "text": text},
             "answer": {"summary": "", **rendered}, "citations": citations, "refusal": None, "clarification": None,
             "plan": ["retrieve", "answer"], "route": ["retrieve", "answer"], "actions": []}
 

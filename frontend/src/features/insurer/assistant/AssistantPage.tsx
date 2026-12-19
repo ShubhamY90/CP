@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Citation, RequestRun, decideRun, resumeRun, sendRequest } from "../../../api/agents";
+import { Citation, RequestRun, decideRun, pendingRequest, resumeRun, sendRequest } from "../../../api/agents";
 
 /**
  * Ask ClaimPilot: type a business request in plain words. The agents plan the steps, call tools
@@ -54,10 +54,11 @@ export default function AssistantPage() {
   const [showTrace, setShowTrace] = useState(true);
 
   async function submit(t = text) {
-    if (t.trim().length < 3) return;
+    const follow = pendingRequest(run);   // answering the agent's question: merge into the pending request
+    if (t.trim().length < (follow ? 1 : 3)) return;
     setBusy(true); setError(null); setRun(null); setOpenCite(null);
     try {
-      const r = await sendRequest(t.trim());
+      const r = await sendRequest(t.trim(), follow);
       setRun(r);
       setPicked(new Set(r.compliance.farms.filter((f) => f.status === "ready_for_approval").map((f) => f.farm_id)));
     } catch (e) { setError(e instanceof Error ? e.message : "Request failed"); }
@@ -111,7 +112,7 @@ export default function AssistantPage() {
               </button>
             ))}
           </div>
-          <button onClick={() => submit()} disabled={busy || text.trim().length < 3}
+          <button onClick={() => submit()} disabled={busy || text.trim().length < (pendingRequest(run) ? 1 : 3)}
             className="bg-accent text-white text-sm font-semibold px-5 py-2 rounded-full disabled:opacity-40">
             {busy && !run ? "Working…" : "Ask"}
           </button>
@@ -186,6 +187,7 @@ export default function AssistantPage() {
                     })}
                   </p>
                 )}
+                {run.answer.note && <p className="text-xs text-amber-700">{run.answer.note}</p>}
                 {run.answer.unanswerable && <p className="text-xs text-ink-muted">The indexed documents don't answer this, so nothing was made up.</p>}
                 {run.citations.length > 0 && (
                   <div className="space-y-1.5">

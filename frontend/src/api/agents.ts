@@ -49,7 +49,7 @@ export interface RequestRun extends Omit<AgentRun, "approval_status" | "trace"> 
   approval_status: "awaiting_human" | "blocked" | "no_claims" | "decided" | "not_applicable";
   request: ParsedRequest; plan: string[]; route: string[];
   weather: { source: string; source_label: string; peak_mm_hr: number; estimated_peak?: boolean; assumption?: string; daily_mm?: Record<string, number> } | null;
-  answer: { summary?: string; text: string; citations: string[]; unanswerable: boolean; source: string; checks: GroundingCheck[] } | null;
+  answer: { summary?: string; text: string; citations: string[]; unanswerable: boolean; source: string; checks: GroundingCheck[]; note?: string } | null;
   citations: Citation[];
   grounding: { score: number; passed: boolean; claims: ClaimGrounding[]; answer: { passed: boolean; checks: GroundingCheck[] } };
   trace: RequestTraceStep[]; reroutes: number; retries: number;
@@ -66,13 +66,19 @@ export interface SiteAction {
 }
 export interface ActionResult { ok: boolean; tool: string; message: string; path?: string }
 
-export const sendRequest = (text: string) => apiFetch<RequestRun>("/agents/request", { method: "POST", body: { text } });
+/** followUpTo: the request a clarifying question was about. The server merges the reply ("nagpur") into it. */
+export const sendRequest = (text: string, followUpTo?: string | null) =>
+  apiFetch<RequestRun>("/agents/request", { method: "POST", body: { text, follow_up_to: followUpTo ?? null } });
+/** The request to merge the next reply into, when this run stopped to ask a question. */
+export const pendingRequest = (run: RequestRun | null): string | null =>
+  run?.status === "needs_clarification" ? run.request?.text ?? null : null;
 export const decideRun = (runId: string, approve: string[], reject: string[], reason?: string) =>
   apiFetch<RequestRun>(`/agents/runs/${runId}/decision`, { method: "POST", body: { approve, reject, reason } });
 export const resumeRun = (runId: string) => apiFetch<RequestRun>(`/agents/runs/${runId}/resume`, { method: "POST" });
 
 /** Chat bubble: staff get the full request agent; farmers and auditors get cited scheme answers only. */
-export const askClaimPilot = (text: string) => apiFetch<RequestRun>("/agents/ask", { method: "POST", body: { text } });
+export const askClaimPilot = (text: string, followUpTo?: string | null) =>
+  apiFetch<RequestRun>("/agents/ask", { method: "POST", body: { text, follow_up_to: followUpTo ?? null } });
 
 /** Run a write action after the person pressed Confirm in the chat. The server re-checks role and claim state. */
 export const executeAction = (a: SiteAction) =>
@@ -98,12 +104,13 @@ export type LiveEvent =
   | { type: "error"; detail: string };
 
 /** POST /agents/request/stream: calls onEvent for every node and tool call as the agents work. */
-export async function streamRequest(text: string, onEvent: (e: LiveEvent) => void, signal?: AbortSignal): Promise<void> {
+export async function streamRequest(text: string, onEvent: (e: LiveEvent) => void, signal?: AbortSignal,
+                                    followUpTo?: string | null): Promise<void> {
   const token = localStorage.getItem("pt_token");
   const res = await fetch(`${import.meta.env.VITE_API_URL ?? ""}/api/agents/request/stream`, {
     method: "POST", signal,
     headers: { "Content-Type": "application/json", Accept: "text/event-stream", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify({ text, follow_up_to: followUpTo ?? null }),
   });
   if (!res.ok || !res.body) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
