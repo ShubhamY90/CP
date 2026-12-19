@@ -2,17 +2,24 @@
 
 POST /api/agents/request           free-text business request → planned, cited, checked response
 POST /api/agents/ask               chat bubble: any signed-in user; staff get /request, others scheme questions only
+POST /api/agents/request/stream    same, streamed live as server-sent events (Command Centre live view)
 POST /api/agents/run               slider/preset scenario (Command Centre) → same agents, no intake
 POST /api/agents/runs/{id}/decision  a person approves (or rejects) the paused run's claims; the run resumes
 POST /api/agents/runs/{id}/resume    continue a run that stopped mid-way (crash or restart) from its checkpoint
 POST /api/agents/runs/{id}/queue-claims  older name for "approve everything that passed"
+POST /api/agents/actions/execute   chat bubble: run a write action the person confirmed in the chat
 
 Agents investigate, explain and recommend. A person decides; the claim engine sets every amount.
 """
+import importlib
+import json
 import logging
+import queue as queue_mod
+import threading
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.models.user import UserRole
@@ -24,6 +31,7 @@ from app.services.firestore_service import firestore_service as fs
 from app.services.knowledge import retriever
 from app.services.knowledge import answer as answer_mod
 from app.services.agents import intake as intake_mod
+from app.services.agents import site_actions
 from app.services import claims as claim_engine
 
 log = logging.getLogger(__name__)
@@ -84,6 +92,53 @@ def request(body: RequestIn, current_user=Depends(require_role(*ACT_ROLES))):
     result = run_request(body.text, checkpointer=agent_graph.get_checkpointer(), **_deps())
     result["created_by"] = current_user.uid
     return _save(result, current_user.uid)
+
+
+def _sse(event: dict) -> str:
+    return f"data: {json.dumps(event, default=str)}\n\n"
+
+
+@router.post("/request/stream")
+def request_stream(body: RequestIn, current_user=Depends(require_role(*ACT_ROLES))):
+    """The request agent, streamed: every node start/end and every tool call arrives as it happens, then the
+    full record (the same one /request returns). Read-only until a person confirms the human gate."""
+    events: "queue_mod.Queue[Optional[dict]]" = queue_mod.Queue()
+    role = _role(current_user)
+
+    def work() -> None:
+        try:
+            site = _site_plan(body.text, current_user)
+            if site is not None:
+                events.put({"type": "result", "run": site})
+                return
+            _index_policies()
+            result = run_request(body.text, checkpointer=agent_graph.get_checkpointer(), on_event=events.put, **_deps())
+            result["created_by"] = current_user.uid
+            result = _save(result, current_user.uid)
+            offer = site_actions.review_action(result, role)
+            result["actions"] = [offer] if offer else []
+            events.put({"type": "result", "run": result})
+        except Exception as e:  # noqa: BLE001
+            log.exception("Streamed agent run failed")
+            events.put({"type": "error", "detail": f"The agent run failed: {type(e).__name__}"})
+        finally:
+            events.put(None)
+
+    threading.Thread(target=work, name="agent-stream", daemon=True).start()
+
+    def gen():
+        while True:
+            try:
+                ev = events.get(timeout=15)
+            except queue_mod.Empty:
+                yield ": keep-alive\n\n"
+                continue
+            if ev is None:
+                return
+            yield _sse(ev)
+
+    return StreamingResponse(gen(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @router.post("/run")
@@ -197,7 +252,33 @@ _NOT_FOR_YOU = {
 def _short(text: str, refusal: Optional[str] = None, clarification: Optional[str] = None, status: str = "completed",
            intent: str = "out_of_scope") -> dict:
     return {"status": status, "request": {"intent": intent, "text": text}, "refusal": refusal,
-            "clarification": clarification, "citations": [], "answer": None, "plan": [], "route": []}
+            "clarification": clarification, "citations": [], "answer": None, "plan": [], "route": [], "actions": []}
+
+
+def _role(user) -> str:
+    return str(getattr(user.role, "value", user.role))
+
+
+def _pick_tool(system: str, user: str) -> Optional[dict]:
+    return llm_mod.chat_json(system, user, max_tokens=200)
+
+
+def _site_plan(text: str, user) -> Optional[dict]:
+    """Chat messages that operate the site (open, filter, search, prefill, hold, requeue) skip the request agent."""
+    role = _role(user)
+    p = site_actions.plan(text, role, get_claim=fs.get_claim if role in site_actions.STAFF else None,
+                          chat=_pick_tool if llm_mod.configured() else None)
+    if p is None:
+        return None
+    if p.refusal:
+        out = _short(text, refusal=p.refusal, status="out_of_scope", intent="site_action")
+        out["actions"] = p.actions
+        return out
+    return {"status": "completed", "request": {"intent": "site_action", "text": text, "parser": p.source},
+            "answer": {"summary": "", "text": p.reply, "citations": [], "unanswerable": False, "source": p.source,
+                       "checks": []},
+            "actions": p.actions, "citations": [], "refusal": None, "clarification": None,
+            "plan": ["site_action"], "route": ["site_action"]}
 
 
 @router.post("/ask")
@@ -205,8 +286,14 @@ def ask(body: RequestIn, current_user=Depends(get_current_user)):
     """Chat bubble. Insurers and admins get the full request agent. Everyone else (farmers, auditors) gets
     cited answers from the scheme documents and the ClaimPilot rules only: no investigations, no claim
     data, no policy term sheets, nothing that changes anything."""
+    site = _site_plan(body.text, current_user)
+    if site is not None:
+        return site
     if current_user.role in (UserRole.insurer.value, UserRole.admin.value):
-        return request(body, current_user)
+        result = request(body, current_user)
+        offer = site_actions.review_action(result, _role(current_user))
+        result["actions"] = [offer] if offer else []
+        return result
     parsed = intake_mod.parse_rules(body.text)
     if parsed.refusal:
         return _short(body.text, refusal=parsed.refusal, status="out_of_scope", intent=parsed.intent)
@@ -220,4 +307,47 @@ def ask(body: RequestIn, current_user=Depends(get_current_user)):
                  | {"text": by_id[c]["text"][:700]} for c in rendered["citations"] if c in by_id]
     return {"status": "completed", "request": {"intent": "policy_question", "text": body.text},
             "answer": {"summary": "", **rendered}, "citations": citations, "refusal": None, "clarification": None,
-            "plan": ["retrieve", "answer"], "route": ["retrieve", "answer"]}
+            "plan": ["retrieve", "answer"], "route": ["retrieve", "answer"], "actions": []}
+
+
+class ActionIn(BaseModel):
+    tool: str = Field(max_length=40)
+    args: dict = Field(default_factory=dict)
+    confirmed: bool = False
+
+
+@router.post("/actions/execute")
+async def execute_action(body: ActionIn, current_user=Depends(get_current_user)):
+    """Run a write action from the chat after the person pressed Confirm. Re-checks the role and the claim's state
+    with the same rules the pages use. Nothing here approves, rejects or pays."""
+    tool = site_actions.TOOLS.get(body.tool)
+    if not tool or tool.kind != "write":
+        raise HTTPException(status_code=422, detail="Not a chat write action")
+    if not site_actions.allowed(body.tool, _role(current_user)):
+        raise HTTPException(status_code=403, detail="Your role can't do that")
+    if not body.confirmed:
+        raise HTTPException(status_code=428, detail="Confirm this action in the chat first")
+    a = body.args
+    if body.tool in ("hold_claim", "requeue_claim"):
+        claims_api = importlib.import_module("app.api.claims")
+        cid = str(a.get("claim_id") or "")
+        problem = site_actions._claim_check(body.tool, fs.get_claim(cid) if cid else None)
+        if problem:
+            raise HTTPException(status_code=409, detail=problem)
+        reason = str(a.get("reason") or "Changed from the ClaimPilot chat")[:500]
+        if len(reason) < 3:
+            reason = "Changed from the ClaimPilot chat"
+        action = "hold" if body.tool == "hold_claim" else "resume"
+        claim = await claims_api.decide(cid, claims_api.DecisionRequest(action=action, reason=reason), current_user)
+        msg = f"Claim {cid} is on hold." if action == "hold" else f"Claim {cid} is back in the approval queue."
+        return {"ok": True, "tool": body.tool, "message": msg, "path": f"/insurer/claims?claim={cid}", "claim": claim}
+    # send_to_review: the human gate of a paused investigation
+    run_id = str(a.get("run_id") or "")
+    farms = [str(f) for f in (a.get("farm_ids") or []) if isinstance(f, (str, int))]
+    if not run_id or not farms:
+        raise HTTPException(status_code=422, detail="Name the run and at least one farm")
+    result = _decide(run_id, farms, [], "Sent to the claims queue from the ClaimPilot chat", current_user.uid)
+    queued = result.get("queued") or []
+    return {"ok": True, "tool": body.tool, "path": "/insurer/claims?status=AWAITING_APPROVAL",
+            "message": f"{len(queued)} claim(s) are in the claims queue, waiting for a reviewer's approval.",
+            "queued": queued, "run_id": run_id}

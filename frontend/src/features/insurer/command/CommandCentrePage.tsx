@@ -23,6 +23,7 @@ import { useNavigate } from "react-router-dom";
 import ControlsPanel, { Controls } from "./ControlsPanel";
 import AssessPanel from "./AssessPanel";
 import AgentPanel from "./AgentPanel";
+import LiveAgentPanel, { type LiveHighlights } from "./LiveAgentPanel";
 import SensorPanel from "./SensorPanel";
 import { ClaimRequest, listClaimRequests } from "../../../api/claimRequests";
 import FarmPanel from "./FarmPanel";
@@ -100,6 +101,8 @@ export default function CommandCentrePage() {
   const [agentRunning, setAgentRunning] = useState(false);
   const [agentError, setAgentError] = useState<string | null>(null);
   const [showAgent, setShowAgent] = useState(false);
+  const [liveOpen, setLiveOpen] = useState(searchParams.get("live") === "1");
+  const [live, setLive] = useState<LiveHighlights>({ affected: [], proposed: [], checked: [] });
 
   const placingRef = useRef(false);
   placingRef.current = placingStorm;
@@ -271,6 +274,10 @@ export default function CommandCentrePage() {
         paint: { "fill-extrusion-color": "#22d3ee", "fill-extrusion-height": 26, "fill-extrusion-base": 0, "fill-extrusion-opacity": 0.6 } });
       map.addLayer({ id: "selected-glow", type: "line", source: "farms", filter: none, paint: { "line-color": "#22d3ee", "line-width": 12, "line-blur": 7, "line-opacity": 0.8 } });
       map.addLayer({ id: "selected-line", type: "line", source: "farms", filter: none, paint: { "line-color": "#ffffff", "line-width": 3 } });
+      // Live agents: farms the Storm agent found (amber), then those with a proposed claim (green glow).
+      map.addLayer({ id: "agent-affected", type: "line", source: "farms", filter: none, paint: { "line-color": "#f59e0b", "line-width": 4, "line-dasharray": [2, 1.5] } });
+      map.addLayer({ id: "agent-proposed-glow", type: "line", source: "farms", filter: none, paint: { "line-color": "#34d399", "line-width": 14, "line-blur": 8, "line-opacity": 0.85 } });
+      map.addLayer({ id: "agent-proposed", type: "line", source: "farms", filter: none, paint: { "line-color": "#bbf7d0", "line-width": 2.5 } });
 
       map.addLayer({
         id: "links", type: "line", source: "links",
@@ -388,6 +395,16 @@ export default function CommandCentrePage() {
     for (const l of ["selected-3d", "selected-glow", "selected-line"]) map.setFilter(l, f);
   }, [selectedFarmId, mapReady]);
 
+  // Live agents: light up the farms as the stream reports them.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    const inSet = (ids: string[]) => ["in", ["get", "farm_id"], ["literal", ids]] as any;
+    map.setFilter("agent-affected", inSet(live.affected));
+    map.setFilter("agent-proposed-glow", inSet(live.proposed));
+    map.setFilter("agent-proposed", inSet(live.proposed));
+  }, [live, mapReady]);
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
@@ -476,8 +493,14 @@ export default function CommandCentrePage() {
             </button>
           )}
           {(user?.role === "insurer" || user?.role === "admin") && (
+            <button onClick={() => { setLiveOpen((o) => !o); setShowAgent(false); }}
+              className={`text-xs font-semibold px-3 py-1.5 rounded-full border transition ${liveOpen ? "bg-ink text-white border-ink" : "bg-accent text-white border-accent hover:opacity-90"}`}>
+              {liveOpen ? "Hide live agents" : "✦ Ask the agents (live)"}
+            </button>
+          )}
+          {(user?.role === "insurer" || user?.role === "admin") && (
             <button
-              onClick={showAgent ? () => setShowAgent(false) : runAgentInvestigation}
+              onClick={showAgent ? () => setShowAgent(false) : () => { setLiveOpen(false); runAgentInvestigation(); }}
               disabled={agentRunning}
               className={`text-xs font-semibold px-3 py-1.5 rounded-full border transition disabled:opacity-40 ${showAgent ? "border-accent text-accent bg-accent/5" : "border-line text-ink-soft hover:bg-sunken"}`}
             >
@@ -493,7 +516,7 @@ export default function CommandCentrePage() {
           <div ref={containerRef} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} />
 
           {/* Filters (general view only: a focused farm needs none) */}
-          {!selectedFarm && <div className="absolute top-3 left-3 right-[190px] z-10 max-w-[680px] space-y-1.5">
+          {!selectedFarm && !liveOpen && <div className="absolute top-3 left-3 right-[190px] z-10 max-w-[680px] space-y-1.5">
             <div className="rounded-xl border border-line bg-surface/80 backdrop-blur-md p-2 flex flex-wrap gap-1.5 items-center">
               {crops.length > 0 && (
                 <select value={fCrop} onChange={(e) => setFCrop(e.target.value)} className="bg-sunken border border-line rounded-xl px-2 py-1.5 text-xs text-ink">
@@ -528,7 +551,7 @@ export default function CommandCentrePage() {
           </div>
 
           {/* Legend */}
-          <div className="absolute bottom-9 left-3 z-10 rounded-xl border border-line bg-surface/80 backdrop-blur-md px-3 py-2 text-[11px] text-ink-soft space-y-1">
+          <div className={`absolute bottom-9 z-10 ${liveOpen ? "left-[440px]" : "left-3"}`}><div className=" rounded-xl border border-line bg-surface/80 backdrop-blur-md px-3 py-2 text-[11px] text-ink-soft space-y-1">
             <div className="flex gap-2 flex-wrap">
               {(["low", "moderate", "high", "extreme"] as const).map((r) => (
                 <span key={r} className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded-sm inline-block" style={{ background: RISK_COLOUR[r] }} />{RISK_LABEL[r]}</span>
@@ -545,10 +568,15 @@ export default function CommandCentrePage() {
               <i className="inline-block h-1.5 w-16 rounded-full" style={{ background: "linear-gradient(90deg,#34d399,#fbbf24,#f87171)" }} />
               <span>thin/green = sure → thick/red = unsure</span>
             </div>}
+            {liveOpen && <div className="flex gap-2 flex-wrap">
+              <span className="flex items-center gap-1"><i className="inline-block w-3 h-0.5 bg-amber-500" />found by the Storm agent</span>
+              <span className="flex items-center gap-1"><i className="inline-block w-3 h-1 rounded bg-green-400" />claim proposed</span>
+            </div>}
             {!selectedFarm && <p className="text-ink-faint">Unmarked ground is land no farmer has registered yet.</p>}
-          </div>
+          </div></div>
 
-          {showAgent && (
+          {liveOpen && <LiveAgentPanel onHighlight={setLive} onClose={() => setLiveOpen(false)} />}
+          {showAgent && !liveOpen && (
             <AgentPanel
               run={agentRun}
               running={agentRunning}
