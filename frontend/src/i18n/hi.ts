@@ -2,7 +2,7 @@ import type { Dict } from "./en";
 
 /** Hindi. Drafted for review by a native speaker before production use. */
 export const hi: Dict = {
-  "common.loading": "लोड हो रहा है…",
+  "common.loading": "लोड हो रहा है…", "common.showAll": "सभी दिखाएँ",
   "lang.label": "भाषा",
   "nav.dashboard": "डैशबोर्ड", "nav.farms": "मेरे खेत", "nav.claims": "दावे", "nav.policy": "मेरी पॉलिसी",
   "nav.map": "खेत का नक्शा", "nav.bank": "बैंक", "nav.profile": "प्रोफ़ाइल",

@@ -1,7 +1,7 @@
 /** English is the source of truth: Hindi and Marathi must define every key (the compiler checks). */
 export const en = {
   // common
-  "common.loading": "Loading…",
+  "common.loading": "Loading…", "common.showAll": "Show all",
   "lang.label": "Language",
   // navigation (farmer)
   "nav.dashboard": "Dashboard", "nav.farms": "My Farms", "nav.claims": "Claims", "nav.policy": "My Policy",

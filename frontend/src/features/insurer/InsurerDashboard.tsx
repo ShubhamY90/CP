@@ -68,9 +68,24 @@ export default function InsurerDashboard() {
         </p>
       </div>
 
+      <Link to="/insurer/assistant" data-tour="hero-assistant"
+        className="block rounded-[2rem] bg-ink text-white p-7 sm:p-9 shadow-lift hover:-translate-y-0.5 transition-all duration-300">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.3em] opacity-60">Start here</p>
+        <h2 className="mt-2 text-2xl sm:text-3xl font-bold">Ask ClaimPilot ✦</h2>
+        <p className="mt-2 max-w-2xl opacity-80">
+          Type a business request in plain English. The agents plan the steps, read the scheme rules, call the weather
+          and sensor tools, check every number and give you a cited answer. Claims wait for your approval.
+        </p>
+        <div className="mt-5 flex flex-wrap gap-2 text-xs">
+          {["Request", "Plan", "Retrieve rules", "Call tools", "Check for hallucinations", "Cited answer", "You approve"].map((s, i) => (
+            <span key={s} className="px-3 py-1 rounded-full bg-white/10 border border-white/15">{i + 1}. {s}</span>
+          ))}
+        </div>
+      </Link>
+
       <div>
         <h2 className="text-[11px] font-semibold uppercase tracking-[0.3em] text-ink-faint mb-5">
-          Operations
+          Enterprise systems the agents work with
         </h2>
         <div className="grid sm:grid-cols-2 gap-4">
           {cards.map((c, i) => (

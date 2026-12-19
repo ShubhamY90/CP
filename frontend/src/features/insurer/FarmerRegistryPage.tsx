@@ -1,11 +1,13 @@
 import { useState, useEffect, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import PageLayout from "../shared/PageLayout";
 import { searchFarmers, FarmerSummary } from "../../api/registry";
 
 export default function FarmerRegistryPage() {
   const navigate = useNavigate();
-  const [query, setQuery] = useState("");
+  const [params] = useSearchParams();
+  const urlQ = params.get("q") ?? "";   // set by the chat: "find farmer Ramesh"
+  const [query, setQuery] = useState(urlQ);
   const [farmers, setFarmers] = useState<FarmerSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -19,7 +21,7 @@ export default function FarmerRegistryPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  useEffect(() => { load(""); }, [load]);
+  useEffect(() => { setQuery(urlQ); load(urlQ); }, [load, urlQ]);
 
   function handleSearch(e: React.FormEvent) {
     e.preventDefault();

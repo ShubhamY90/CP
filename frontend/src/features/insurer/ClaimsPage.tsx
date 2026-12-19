@@ -4,6 +4,7 @@
  * No real money moves anywhere in this screen.
  */
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import { listPolicies, PolicyOut } from "../../api/registry";
@@ -34,7 +35,19 @@ export default function ClaimsPage() {
   const [claims, setClaims] = useState<Claim[]>([]);
   const [stats, setStats] = useState<ClaimStats | null>(null);
   const [recon, setRecon] = useState<Reconciliation | null>(null);
-  const [filter, setFilter] = useState("ALL");
+  const [params, setParams] = useSearchParams();
+  const focus = params.get("claim");
+  const urlStatus = params.get("status");
+  const [filter, setFilterState] = useState(urlStatus && FILTERS.includes(urlStatus) ? urlStatus : "ALL");
+  // The chat can open this page filtered (?status=ON_HOLD) or on one claim (?claim=ID).
+  useEffect(() => { if (urlStatus && FILTERS.includes(urlStatus)) setFilterState(urlStatus); }, [urlStatus]);
+  const setFilter = (f: string) => {
+    setFilterState(f);
+    const next = new URLSearchParams(params);
+    if (f === "ALL") next.delete("status"); else next.set("status", f);
+    next.delete("claim");
+    setParams(next, { replace: true });
+  };
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -52,7 +65,8 @@ export default function ClaimsPage() {
 
   useEffect(() => { refresh(); }, [refresh]);
 
-  const shown = filter === "ALL" ? claims : claims.filter((c) => c.status === filter);
+  const shown = focus ? claims.filter((c) => c.id === focus)
+    : filter === "ALL" ? claims : claims.filter((c) => c.status === filter);
 
   return (
     <div className="max-w-6xl mx-auto px-6 py-8 space-y-6">
@@ -90,6 +104,12 @@ export default function ClaimsPage() {
         ))}
       </div>
 
+      {focus && (
+        <div className="flex items-center gap-3 text-sm bg-accent-soft border border-accent/30 rounded-xl px-4 py-2">
+          <span className="text-ink">Showing claim <b>{focus}</b></span>
+          <button onClick={() => setFilter(filter)} className="text-accent underline">Show all claims</button>
+        </div>
+      )}
       {loading && <p className="text-ink-muted">Loading claims…</p>}
       {!loading && shown.length === 0 && (
         <div className="bg-surface shadow-card border border-line rounded-2xl p-8 text-center text-ink-muted text-sm">

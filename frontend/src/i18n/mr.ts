@@ -2,7 +2,7 @@ import type { Dict } from "./en";
 
 /** Marathi. Drafted for review by a native speaker before production use. */
 export const mr: Dict = {
-  "common.loading": "लोड होत आहे…",
+  "common.loading": "लोड होत आहे…", "common.showAll": "सर्व दाखवा",
   "lang.label": "भाषा",
   "nav.dashboard": "डॅशबोर्ड", "nav.farms": "माझी शेते", "nav.claims": "दावे", "nav.policy": "माझी पॉलिसी",
   "nav.map": "शेताचा नकाशा", "nav.bank": "बँक", "nav.profile": "प्रोफाइल",

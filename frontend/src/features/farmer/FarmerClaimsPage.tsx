@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { FarmerClaimItem, getMyClaims } from "../../api/farmerClaims";
 import { useI18n } from "../../i18n";
 import { StatusPill, Tracker, inr } from "./claimUi";
@@ -8,6 +8,8 @@ export default function FarmerClaimsPage() {
   const { t, date } = useI18n();
   const [claims, setClaims] = useState<FarmerClaimItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [params, setParams] = useSearchParams();
+  const only = params.get("status");   // set by the chat: "show my rejected claims"
   useEffect(() => {
     getMyClaims().then(setClaims).catch((e) => setError(e instanceof Error ? e.message : "Could not load your claims"));
   }, []);
@@ -27,7 +29,13 @@ export default function FarmerClaimsPage() {
           <p className="text-ink-muted text-sm">{t("claims.emptyBody")}</p>
         </div>
       )}
-      {claims?.map((c) => (
+      {only && claims && (
+        <div className="flex items-center gap-3 text-sm bg-accent-soft border border-accent/30 rounded-xl px-4 py-2">
+          <span className="text-ink">{only.replace(/_/g, " ").toLowerCase()}</span>
+          <button onClick={() => setParams({}, { replace: true })} className="text-accent underline">{t("common.showAll")}</button>
+        </div>
+      )}
+      {claims?.filter((c) => !only || c.status.code === only).map((c) => (
         <Link key={c.id} to={`/farmer/claims/${encodeURIComponent(c.id)}`}
           className="block bg-surface shadow-card border border-line hover:border-accent rounded-2xl p-5 space-y-4 transition">
           <div className="flex items-start justify-between gap-3 flex-wrap">
