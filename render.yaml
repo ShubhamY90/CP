@@ -38,8 +38,22 @@ services:
         sync: false
       - key: FIREBASE_CLIENT_CERT_URL
         sync: false
+      - key: LLM_PROVIDER
+        value: bedrock
+      - key: LLM_BASE_URL
+        value: https://bedrock-runtime.ap-south-1.amazonaws.com
+      - key: LLM_MODEL
+        value: apac.amazon.nova-lite-v1:0      # Nova Lite, APAC cross-region profile from Mumbai
       - key: LLM_API_KEY
-        sync: false                    # leave empty for deterministic (templated) explanations
+        sync: false                    # Bedrock API key; leave empty for deterministic (templated) explanations
+      - key: LLM_FALLBACK_PROVIDER
+        value: openai
+      - key: LLM_FALLBACK_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai
+      - key: LLM_FALLBACK_MODEL
+        value: gemini-flash-lite-latest
+      - key: LLM_FALLBACK_API_KEY
+        sync: false                    # optional Gemini key, used when Bedrock fails
       - key: CLOUDINARY_URL
         sync: false
 

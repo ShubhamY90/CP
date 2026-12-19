@@ -14,7 +14,7 @@ Secrets never go into git or an image. `.env`, `firebase-credentials.json` and o
 ## Local, with Docker
 
 ```bash
-cp backend/.env.example backend/.env       # fill in FIREBASE_*, optional LLM_API_KEY
+cp backend/.env.example backend/.env       # fill in FIREBASE_*, optional LLM_API_KEY (Bedrock) and LLM_FALLBACK_API_KEY (Gemini)
 cp frontend/.env.example frontend/.env     # fill in VITE_FIREBASE_*
 docker compose --env-file frontend/.env up --build
 curl localhost:8000/health/ready           # 200 when Firestore and the knowledge index are OK
@@ -53,7 +53,7 @@ dashboard as a build artifact, then builds both Docker images (not pushed). CI n
 3. Render asks for every `sync: false` value once:
    - API: `FIREBASE_PROJECT_ID`, `FIREBASE_PRIVATE_KEY_ID`, `FIREBASE_PRIVATE_KEY` (paste with the `\n`s, it is
      unescaped at start-up), `FIREBASE_CLIENT_EMAIL`, `FIREBASE_CLIENT_ID`, `FIREBASE_CLIENT_CERT_URL`,
-     `LLM_API_KEY` (optional), `CLOUDINARY_URL`, and `CORS_ORIGINS` as a JSON list holding the web app's URL.
+     `LLM_API_KEY` (optional, a Bedrock API key), `LLM_FALLBACK_API_KEY` (optional, a Gemini key), `CLOUDINARY_URL`, and `CORS_ORIGINS` as a JSON list holding the web app's URL.
    - Web: `VITE_API_URL` = the API's URL (e.g. `https://claimpilot-api.onrender.com`) and the `VITE_FIREBASE_*` web config.
 4. After the first deploy, add the web app's URL to Firebase → Authentication → Authorized domains.
 5. Check: `curl https://<api>.onrender.com/health/ready`.
@@ -67,6 +67,27 @@ variables in Vercel, and put the Vercel URL in the API's `CORS_ORIGINS`.
 Free-plan limits: the instance sleeps after 15 minutes idle (first request then takes ~1 minute),
 has 512 MB of memory (hence `WEB_CONCURRENCY=1`), and its disk is wiped on every deploy, so agent
 checkpoints only survive until the next deploy. A paid plan can add a disk mounted at `/app/checkpoints`.
+
+## LLM: Amazon Bedrock (Nova Lite), Gemini as fallback
+
+The agents' explanations and Hindi/Marathi translations use Amazon Nova Lite on Bedrock, called through the
+Converse API (`POST {LLM_BASE_URL}/model/{LLM_MODEL}/converse`) with a Bedrock API key as a Bearer token,
+so no boto3 or AWS access keys are needed. Nova Lite has no Chat Completions support on Bedrock, which is why
+`LLM_PROVIDER=bedrock` selects the Converse format. Mumbai (`ap-south-1`) serves Nova Lite through the APAC
+cross-region profile `apac.amazon.nova-lite-v1:0`.
+
+1. AWS console → region **Asia Pacific (Mumbai)** → Amazon Bedrock → **Model catalog** → Amazon Nova Lite:
+   check it is available to the account (Amazon models are enabled by default in most accounts).
+2. Bedrock → **API keys** → **Generate long-term API key**, pick an expiry (e.g. 90 days) and copy it once.
+   Short-term keys last at most 12 hours, so they are unsuitable for Render.
+3. Set `LLM_API_KEY` to that key locally (`backend/.env`) and on Render. The other `LLM_*` values are in
+   `render.yaml` and `.env.example`.
+4. Optional: set `LLM_FALLBACK_API_KEY` to a Gemini key. When Bedrock errors or its circuit breaker is open,
+   the call goes to Gemini; if both fail, the agents use templated text.
+
+Check: `/health/ready` reports `"llm": {"mode": "llm"}`, and `/api/agents/status` shows the provider, model, fallback and the model that last answered.
+To go back to Gemini only, set `LLM_PROVIDER=openai` and put the Gemini values in `LLM_BASE_URL`,
+`LLM_MODEL` and `LLM_API_KEY`.
 
 ## Operating it
 

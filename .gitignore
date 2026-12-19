@@ -89,3 +89,6 @@ ehthumbs.db
 .vscode/
 *.swp
 *~
+*.sqlite-shm
+*.sqlite-wal
+fs-sync.tgz
