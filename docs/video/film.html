@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>ClaimPilot film</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#05070d;font-family:Inter,sans-serif;color:#e9eef7}
+#bg{position:absolute;inset:0}
+#stage{position:absolute;inset:0}
+.scene{position:absolute;inset:0;opacity:0;will-change:transform,opacity}
+.bar{position:absolute;left:0;right:0;height:64px;background:#000;z-index:50}
+.bar.top{top:0}.bar.bot{bottom:0}
+#vig{position:absolute;inset:0;z-index:40;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,.65) 100%)}
+#prog{position:absolute;left:0;bottom:64px;height:3px;background:linear-gradient(90deg,#2dd4bf,#f5b544);z-index:51}
+.cap{position:absolute;left:140px;bottom:120px;z-index:30}
+.cap .k{font:600 18px 'JetBrains Mono';letter-spacing:.3em;color:#2dd4bf;text-transform:uppercase}
+.cap .q{font:300 46px 'Inter Display',Inter;letter-spacing:-.01em;color:#fff;margin-top:10px;max-width:1500px}
+.cap .q b{font-weight:700;color:#f5b544}
+.mono{font-family:'JetBrains Mono',monospace}
+.center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.glass{background:rgba(18,26,42,.72);border:1px solid rgba(255,255,255,.08);border-radius:28px;box-shadow:0 40px 120px rgba(0,0,0,.55);backdrop-filter:blur(8px)}
+.chip{display:inline-flex;align-items:center;gap:10px;padding:12px 22px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);font-size:24px}
+.chip .l{color:#8fa3bf;font:500 18px 'JetBrains Mono'}
+.ok{color:#34d399}.bad{color:#f87171}.warn{color:#f5b544}.teal{color:#2dd4bf}.dim{color:#8fa3bf}
+.node{width:150px;height:150px;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(45,212,191,.07);border:1px solid rgba(45,212,191,.35);font:600 19px 'JetBrains Mono';color:#d7fff8}
+.node .i{font-size:40px}
+.node.h{border-color:rgba(245,181,68,.6);background:rgba(245,181,68,.08);color:#ffe7b8}
+.term{font:400 25px/1.75 'JetBrains Mono';white-space:pre}
+.tile{padding:34px 38px;border-radius:24px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09)}
+.tile .v{font:700 72px 'Inter Display';letter-spacing:-.02em}
+.tile .n{font:500 21px Inter;color:#8fa3bf;margin-top:6px}
+</style></head>
+<body>
+<canvas id="bg" width="1920" height="1080"></canvas>
+<div id="stage">
+
+<!-- 0 · Title -->
+<section class="scene" data-s="0" data-e="5.2">
+  <div class="center">
+    <div data-at="0.3" class="mono" style="font-size:20px;letter-spacing:.5em;color:#2dd4bf">PROJECT 7 · AGENTIC AI WORKFLOW</div>
+    <div data-at="0.8" style="font:800 170px 'Inter Display';letter-spacing:-.04em;margin-top:18px;background:linear-gradient(180deg,#fff,#9fb3cf);-webkit-background-clip:text;color:transparent">ClaimPilot</div>
+    <div data-at="1.6" style="font:300 40px Inter;color:#b9c7da;margin-top:8px">One business request, followed all the way through.</div>
+  </div>
+</section>
+
+<!-- 1 · Interpret -->
+<section class="scene" data-s="5" data-e="14.2">
+  <div class="glass" style="position:absolute;left:170px;top:170px;width:760px;height:600px;overflow:hidden">
+    <div style="background:#0f766e;padding:24px 30px;font:600 26px Inter">Ask ClaimPilot <span style="font:400 18px Inter;opacity:.75;margin-left:12px">chat on every page</span></div>
+    <div style="padding:34px">
+      <div style="display:flex;justify-content:flex-end"><div style="background:#14b8a6;color:#04201c;border-radius:26px 26px 6px 26px;padding:22px 26px;font:500 28px/1.4 Inter;max-width:600px"><span data-type="0.6" data-dur="3.2" data-text="Heavy rain hit Nagpur today. Which insured farms qualify for a payout?"></span><span data-caret style="opacity:.8">▍</span></div></div>
+      <div data-at="4.4" style="margin-top:30px;color:#8fa3bf;font:500 22px 'JetBrains Mono'">ClaimPilot is working…</div>
+    </div>
+  </div>
+  <div style="position:absolute;left:1010px;top:200px;width:760px">
+    <div data-at="4.2" class="mono dim" style="font-size:20px;letter-spacing:.3em">INTAKE AGENT · PARSED REQUEST</div>
+    <div style="display:flex;flex-direction:column;gap:18px;margin-top:28px">
+      <div data-at="4.6" class="chip"><span class="l">intent</span> investigate_event</div>
+      <div data-at="5.0" class="chip"><span class="l">district</span> Nagpur</div>
+      <div data-at="5.4" class="chip"><span class="l">date</span> 2026-12-19</div>
+      <div data-at="5.8" class="chip"><span class="l">confidence</span> 0.80 <span class="dim" style="font-size:18px">rules first, model only fills gaps</span></div>
+      <div data-at="6.2" class="chip"><span class="l">guardrail</span> <span class="ok">✓</span> not a request to approve or pay</div>
+    </div>
+  </div>
+  <div class="cap"><div class="k">From the brief</div><div class="q">Interprets a <b>business request</b></div></div>
+</section>
+
+<!-- 2 · Plan -->
+<section class="scene" data-s="14" data-e="21.2">
+  <div class="center" style="top:-120px">
+    <div data-at="0.2" class="mono dim" style="font-size:20px;letter-spacing:.3em">PLANNER · LANGGRAPH STATE MACHINE</div>
+    <div id="plan" style="display:flex;align-items:center;gap:0;margin-top:50px"></div>
+    <div data-at="4.6" style="font:300 32px Inter;color:#b9c7da;margin-top:54px">The planner writes the route. One router follows it, and every step is checkpointed.</div>
+  </div>
+  <div class="cap"><div class="k">From the brief</div><div class="q">Reasons across <b>multiple steps</b></div></div>
+</section>
+
+<!-- 3 · Tools + failure -->
+<section class="scene" data-s="21" data-e="32.2">
+  <div class="glass" style="position:absolute;left:150px;top:150px;width:1080px;height:620px;padding:40px 46px">
+    <div class="mono dim" style="font-size:19px;letter-spacing:.3em;margin-bottom:18px">STORM INTELLIGENCE · TOOL CALLS</div>
+    <div class="term">
+<div data-at="0.5"><span class="dim">→</span> open_meteo(Nagpur, 2026-12-19)</div><div data-at="1.4"><span class="warn">  attempt 1 failed (ConnectError) · retrying</span></div><div data-at="2.2"><span class="warn">  attempt 2 failed (ConnectError) · retrying</span></div><div data-at="3.0"><span class="bad">  ✕ open_meteo unavailable</span></div><div data-at="3.8"><span class="teal">↻ reroute → imd_district_rainfall</span></div><div data-at="4.6"><span class="ok">  ✓ peak 45 mm/hr · total 135 mm</span></div><div data-at="5.6"><span class="dim">→</span> evaluate_scenario  <span class="dim">8 farms · 18 sensors</span></div><div data-at="6.6"><span class="dim">→</span> list_affected_farms <span class="ok">8 of 8 at or above trigger</span></div>
+    </div>
+  </div>
+  <div style="position:absolute;left:1310px;top:200px;width:470px;text-align:center">
+    <div data-at="4.6" class="mono dim" style="font-size:19px;letter-spacing:.3em">RAINFALL INDEX</div>
+    <div data-at="4.6" style="font:800 200px 'Inter Display';letter-spacing:-.05em;color:#fff"><span data-count="4.6" data-dur="1.6" data-to="45" data-fmt="int">0</span></div>
+    <div data-at="4.8" style="font:500 34px Inter;color:#f5b544;margin-top:-20px">mm / hr</div>
+    <div data-at="7.2" style="font:400 24px/1.5 Inter;color:#b9c7da;margin-top:40px">Timeouts, retries and a fallback source. A dead API never stops the run.</div>
+  </div>
+  <div class="cap"><div class="k">From the brief</div><div class="q">Invokes <b>external tools/APIs</b>, with <b>failure handling</b></div></div>
+</section>
+
+<!-- 4 · Sensors -->
+<section class="scene" data-s="32" data-e="40.2">
+  <div id="sensors" style="position:absolute;left:180px;top:150px;width:900px;height:620px"></div>
+  <div style="position:absolute;left:1180px;top:210px;width:620px">
+    <div data-at="0.3" class="mono dim" style="font-size:19px;letter-spacing:.3em">SENSOR INVESTIGATION AGENT</div>
+    <div data-at="0.8" style="font:600 44px/1.25 'Inter Display';margin-top:24px">18 gauges checked.<br><span class="bad">3 flagged faulty</span> and excluded.</div>
+    <div data-at="2.6" style="font:400 28px/1.5 Inter;color:#f5b544;margin-top:30px">↻ Evidence too weak to decide.<br>Widening the sensor network…</div>
+    <div data-at="4.6" style="font:600 44px/1.25 'Inter Display';margin-top:30px">30 gauges. <span class="bad">9 faulty</span>.</div>
+    <div data-at="5.6" style="font:400 26px/1.5 Inter;color:#b9c7da;margin-top:20px">Still uncertain, so every farm is marked<br><span class="warn">“investigate before paying”</span>.</div>
+  </div>
+  <div class="cap"><div class="k">How it reasons</div><div class="q">The agent <b>re-plans</b> when the evidence is weak</div></div>
+</section>
+
+<!-- 5 · Claims -->
+<section class="scene" data-s="40" data-e="48.2">
+  <div style="position:absolute;left:180px;top:150px;width:1000px">
+    <div data-at="0.2" class="mono dim" style="font-size:19px;letter-spacing:.3em">CLAIMS RESOLUTION AGENT · calculate_claim ×8</div>
+    <div id="bars" style="margin-top:34px;display:flex;flex-direction:column;gap:16px"></div>
+  </div>
+  <div style="position:absolute;left:1280px;top:250px;width:520px">
+    <div data-at="3.6" class="mono dim" style="font-size:19px;letter-spacing:.3em">PROPOSED TOTAL</div>
+    <div data-at="3.6" style="font:800 110px 'Inter Display';letter-spacing:-.04em">₹<span data-count="3.6" data-dur="1.8" data-to="340274" data-fmt="inr">0</span></div>
+    <div data-at="4.4" style="font:400 28px/1.5 Inter;color:#b9c7da;margin-top:16px">Every rupee comes from the <b style="color:#fff">deterministic claim engine</b>. The language model never sets an amount.</div>
+  </div>
+  <div class="cap"><div class="k">How it reasons</div><div class="q">Multi-agent hand-offs: <b>storm → sensor → claims → compliance</b></div></div>
+</section>
+
+<!-- 6 · Retrieve -->
+<section class="scene" data-s="48" data-e="55.2">
+  <div style="position:absolute;left:170px;top:170px;width:700px">
+    <div data-at="0.2" class="mono dim" style="font-size:19px;letter-spacing:.3em">KNOWLEDGE BASE · 542 PASSAGES</div>
+    <div style="display:flex;flex-direction:column;gap:16px;margin-top:30px">
+      <div data-at="0.6" class="chip">PMFBY operational guidelines 2020 <span class="l">291</span></div>
+      <div data-at="0.9" class="chip">WINDS weather data manual 2023 <span class="l">212</span></div>
+      <div data-at="1.2" class="chip">RWBCIS scheme guidelines <span class="l">30</span></div>
+      <div data-at="1.5" class="chip">ClaimPilot claim rules + policy term sheets <span class="l">9+</span></div>
+    </div>
+    <div data-at="2.4" class="term teal" style="margin-top:34px">search_knowledge → 6 passages</div>
+  </div>
+  <div data-at="3.2" class="glass" style="position:absolute;left:960px;top:200px;width:820px;padding:44px">
+    <div class="mono warn" style="font-size:19px;letter-spacing:.2em">[1] CLAIMPILOT CLAIM RULES · SEVERITY AND PAYOUT</div>
+    <div style="font:400 30px/1.55 'Inter Display';margin-top:22px;color:#e9eef7">“Severity is the share of the way rainfall has moved from the policy trigger to the full-payout level… The entitlement is the sum insured multiplied by severity.”</div>
+  </div>
+  <div class="cap"><div class="k">From the brief</div><div class="q">Retrieves <b>enterprise knowledge</b>, and cites it</div></div>
+</section>
+
+<!-- 7 · Grounding -->
+<section class="scene" data-s="55" data-e="62.2">
+  <div style="position:absolute;left:170px;top:170px;width:900px">
+    <div data-at="0.2" class="mono dim" style="font-size:19px;letter-spacing:.3em">COMPLIANCE &amp; AUDIT · check_grounding</div>
+    <div class="term" style="margin-top:26px;font-size:27px">
+<div data-at="0.7"><span class="ok">✓</span> policy_match          <span class="dim">trigger, limit, sum insured</span></div><div data-at="1.2"><span class="ok">✓</span> amount_rederived      <span class="dim">engine reproduces ₹44,790</span></div><div data-at="1.7"><span class="ok">✓</span> evidence_match        <span class="dim">matches sensor agent</span></div><div data-at="2.2"><span class="ok">✓</span> weather_source        <span class="dim">IMD (backup source)</span></div><div data-at="2.7"><span class="ok">✓</span> explanation_numbers   <span class="dim">no invented numbers</span></div><div data-at="3.4"><span class="ok">✓</span> every_sentence_cited</div><div data-at="3.8"><span class="ok">✓</span> numbers_match_sources</div>
+    </div>
+  </div>
+  <div style="position:absolute;left:1240px;top:240px;width:560px;text-align:center">
+    <div data-at="4.2" style="font:800 220px 'Inter Display';letter-spacing:-.05em" class="ok"><span data-count="4.2" data-dur="1.2" data-to="100" data-fmt="int">0</span>%</div>
+    <div data-at="4.6" style="font:500 30px Inter;color:#b9c7da">8 of 8 proposals grounded</div>
+    <div data-at="5.2" style="font:400 24px/1.5 Inter;color:#8fa3bf;margin-top:24px">A failed check re-routes the run to recalculate.</div>
+  </div>
+  <div class="cap"><div class="k">From the brief</div><div class="q"><b>Hallucination checks</b> on every number and sentence</div></div>
+</section>
+
+<!-- 8 · Structured response -->
+<section class="scene" data-s="62" data-e="68.2">
+  <div class="glass" style="position:absolute;left:300px;top:150px;width:1320px;padding:46px 56px">
+    <div class="term" style="font-size:26px;line-height:1.7">
+<div data-at="0.3"><span class="dim">{</span></div><div data-at="0.6">  <span class="teal">"status"</span>: <span class="warn">"awaiting_human"</span>,</div><div data-at="0.9">  <span class="teal">"plan"</span>: [ 9 steps, from weather to human_gate ],</div><div data-at="1.2">  <span class="teal">"summary"</span>: "8 claims, ₹3,40,274, passed every check. Waiting for a person.",</div><div data-at="1.5">  <span class="teal">"citations"</span>: [<span class="warn">"ClaimPilot claim rules · Severity and payout"</span>],</div><div data-at="1.8">  <span class="teal">"grounding"</span>: { score: <span class="ok">1.0</span>, passed: <span class="ok">true</span> },</div><div data-at="2.1">  <span class="teal">"reroutes"</span>: 2, <span class="teal">"retries"</span>: 2, <span class="teal">"elapsed_ms"</span>: 2524,</div><div data-at="2.4">  <span class="teal">"trace"</span>: [ 47 steps, every tool call timed ]</div><div data-at="2.7"><span class="dim">}</span></div>
+    </div>
+  </div>
+  <div class="cap"><div class="k">From the brief</div><div class="q">Generates a <b>structured response</b></div></div>
+</section>
+
+<!-- 9 · Human gate -->
+<section class="scene" data-s="68" data-e="75.2">
+  <div class="glass" style="position:absolute;left:170px;top:160px;width:780px;padding:40px">
+    <div class="mono warn" style="font-size:19px;letter-spacing:.25em">THE RUN PAUSES · interrupt()</div>
+    <div style="margin-top:24px;border:1px solid rgba(245,181,68,.5);background:rgba(245,181,68,.08);border-radius:22px;padding:28px">
+      <div style="font:600 24px Inter;color:#ffd58a">Needs your confirmation</div>
+      <div style="font:400 26px/1.5 Inter;margin-top:12px">Send 8 checked proposals to the claims queue? Each one still needs a person's approval there before anything is paid.</div>
+      <div style="display:flex;gap:16px;margin-top:24px">
+        <div id="confirmBtn" style="padding:14px 34px;border-radius:999px;background:#14b8a6;color:#04201c;font:700 24px Inter">Confirm</div>
+        <div style="padding:14px 34px;border-radius:999px;border:1px solid rgba(255,255,255,.25);font:500 24px Inter;color:#b9c7da">Cancel</div>
+      </div>
+    </div>
+    <div id="cursor" style="position:absolute;width:34px;height:34px;left:0;top:0;opacity:0"><svg viewBox="0 0 24 24" width="34" height="34"><path d="M4 2l16 10-7 1.6L9.6 21z" fill="#fff" stroke="#000" stroke-width="1"/></svg></div>
+  </div>
+  <div style="position:absolute;left:1040px;top:190px;width:760px">
+    <div data-at="3.4" class="mono dim" style="font-size:19px;letter-spacing:.3em">CLAIMS QUEUE</div>
+    <div data-at="3.7" style="font:700 64px 'Inter Display';margin-top:16px">8 claims <span class="warn" style="font-size:36px;vertical-align:middle">AWAITING APPROVAL</span></div>
+    <div data-at="4.4" style="font:400 28px/1.55 Inter;color:#b9c7da;margin-top:22px">Large claims need <b style="color:#fff">two different reviewers</b>.<br>The chatbot can open, filter and hold claims.<br>It can never approve or pay.</div>
+  </div>
+  <div class="cap"><div class="k">From the brief</div><div class="q"><b>Human-in-the-loop</b> approval</div></div>
+</section>
+
+<!-- 10 · Evals -->
+<section class="scene" data-s="75" data-e="79.7">
+  <div style="position:absolute;left:170px;top:150px;right:170px">
+    <div data-at="0.1" class="mono dim" style="font-size:19px;letter-spacing:.3em">EVALUATION SUITE · 30 BUSINESS REQUESTS · RUNS IN CI</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:26px;margin-top:30px">
+      <div data-at="0.4" class="tile"><div class="v ok">100%</div><div class="n">cases passed</div></div>
+      <div data-at="0.6" class="tile"><div class="v">0.96</div><div class="n">answer faithfulness</div></div>
+      <div data-at="0.8" class="tile"><div class="v ok">100%</div><div class="n">hallucinations caught</div></div>
+      <div data-at="1.0" class="tile"><div class="v ok">0</div><div class="n">false approvals</div></div>
+      <div data-at="1.2" class="tile"><div class="v">100%</div><div class="n">right tools, right route</div></div>
+      <div data-at="1.4" class="tile"><div class="v">250 ms</div><div class="n">p95 latency</div></div>
+    </div>
+  </div>
+  <div class="cap"><div class="k">From the brief</div><div class="q"><b>Evaluation metrics</b></div></div>
+</section>
+
+<!-- 11 · Deploy -->
+<section class="scene" data-s="79.5" data-e="84.2">
+  <div class="center" style="top:-110px">
+    <div data-at="0.1" class="mono dim" style="font-size:19px;letter-spacing:.3em">PRODUCTION SERVICE</div>
+    <div style="display:flex;flex-wrap:wrap;gap:18px;justify-content:center;max-width:1500px;margin-top:36px">
+      <div data-at="0.3" class="chip">FastAPI service</div>
+      <div data-at="0.5" class="chip">LangGraph checkpoints · resume after a crash</div>
+      <div data-at="0.7" class="chip">Docker images</div>
+      <div data-at="0.9" class="chip">Render deploy · /health/ready</div>
+      <div data-at="1.1" class="chip">CI: tests + eval gates on every push</div>
+      <div data-at="1.3" class="chip">Gemini → Nova Lite fallback · circuit breakers</div>
+      <div data-at="1.5" class="chip">Role-based access · audit log</div>
+    </div>
+  </div>
+  <div class="cap"><div class="k">From the brief</div><div class="q"><b>Deployment</b> as a production-ready service</div></div>
+</section>
+
+<!-- 12 · End -->
+<section class="scene" data-s="84" data-e="89">
+  <div class="center">
+    <div data-at="0.3" style="font:800 120px 'Inter Display';letter-spacing:-.04em">ClaimPilot</div>
+    <div data-at="1.0" style="font:300 40px Inter;color:#b9c7da;margin-top:14px">Agents investigate and recommend. <span style="color:#f5b544">People decide.</span></div>
+  </div>
+</section>
+
+</div>
+<div id="vig"></div><div class="bar top"></div><div class="bar bot"></div><div id="prog"></div>
+<script>
+const DATA = __DATA__;
+const TOTAL = 89;
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = (x) => 1 - Math.pow(1 - x, 3);
+const inr = (v) => Math.round(v).toLocaleString("en-IN");
+
+// plan nodes
+const PLAN = [["weather","☁"],["storm","⚡"],["sensor","📡"],["claims","₹"],["grounding","✓"],["compliance","⚖"],["retrieve","📚"],["answer","✎"],["human_gate","✋"]];
+const plan = document.getElementById("plan");
+PLAN.forEach(([n, i], k) => {
+  if (k) { const l = document.createElement("div"); l.dataset.line = (0.6 + k * 0.42).toFixed(2);
+    l.style.cssText = "height:2px;width:34px;background:#2dd4bf;transform-origin:left;"; plan.appendChild(l); }
+  const d = document.createElement("div"); d.className = "node" + (n === "human_gate" ? " h" : ""); d.dataset.at = (0.5 + k * 0.42).toFixed(2);
+  d.innerHTML = `<div class="i">${i}</div><div>${n}</div>`; plan.appendChild(d);
+});
+
+// sensors: deterministic layout
+const sens = document.getElementById("sensors");
+let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+const pts = [];
+for (let k = 0; k < 30; k++) pts.push({ x: 60 + rnd() * 780, y: 40 + rnd() * 540 });
+const badA = new Set([2, 9, 14]), badB = new Set([2, 9, 14, 19, 21, 23, 25, 27, 29]);
+pts.forEach((p, k) => {
+  const d = document.createElement("div");
+  d.style.cssText = `position:absolute;left:${p.x}px;top:${p.y}px;width:26px;height:26px;border-radius:50%;`;
+  d.dataset.sensor = k; sens.appendChild(d);
+});
+for (let k = 0; k < 8; k++) { const f = document.createElement("div");
+  f.style.cssText = `position:absolute;left:${180 + (k % 4) * 170}px;top:${200 + Math.floor(k / 4) * 190}px;width:110px;height:80px;border-radius:14px;border:1px dashed rgba(245,181,68,.55);color:#ffd58a;font:500 17px 'JetBrains Mono';display:flex;align-items:center;justify-content:center`;
+  f.textContent = "Farm " + k; f.dataset.at = "0.4"; sens.appendChild(f); }
+
+// bars
+const bars = document.getElementById("bars");
+const max = Math.max(...DATA.farms.map((f) => f.amount));
+DATA.farms.forEach((f, k) => {
+  const row = document.createElement("div"); row.style.cssText = "display:flex;align-items:center;gap:22px"; row.dataset.at = (0.5 + k * 0.25).toFixed(2);
+  row.innerHTML = `<div style="width:110px;font:500 22px 'JetBrains Mono';color:#b9c7da">${f.farm}</div>
+   <div style="flex:1;height:34px;border-radius:10px;background:rgba(255,255,255,.05);overflow:hidden"><div data-bar="${(0.6 + k * 0.25).toFixed(2)}" data-w="${(f.amount / max * 100).toFixed(1)}" style="height:100%;width:0;background:linear-gradient(90deg,#0f766e,#2dd4bf)"></div></div>
+   <div style="width:170px;text-align:right;font:600 24px 'JetBrains Mono'">₹${inr(f.amount)}</div>
+   <div style="width:170px;font:500 16px Inter;color:#f5b544">${f.large ? "large · 2 reviewers" : ""}</div>`;
+  bars.appendChild(row);
+});
+
+const scenes = [...document.querySelectorAll(".scene")].map((el) => ({ el, s: +el.dataset.s, e: +el.dataset.e }));
+
+// background particles
+const cv = document.getElementById("bg"), cx = cv.getContext("2d");
+const P = []; seed = 3; for (let k = 0; k < 90; k++) P.push({ x: rnd() * 1920, y: rnd() * 1080, r: 0.6 + rnd() * 2.2, v: 4 + rnd() * 14, a: 0.08 + rnd() * 0.25 });
+function drawBg(t) {
+  const hue = t < 68 ? 0 : clamp((t - 68) / 6);
+  const g = cx.createRadialGradient(960 + Math.sin(t / 9) * 260, 420 + Math.cos(t / 11) * 120, 50, 960, 540, 1300);
+  g.addColorStop(0, `rgba(${20 + 30 * hue},${60 - 10 * hue},${70 - 20 * hue},1)`); g.addColorStop(0.45, "#0a1220"); g.addColorStop(1, "#04060b");
+  cx.fillStyle = g; cx.fillRect(0, 0, 1920, 1080);
+  for (const p of P) { const y = (p.y - t * p.v) % 1080; cx.beginPath(); cx.arc((p.x + Math.sin(t / 3 + p.y) * 20), y < 0 ? y + 1080 : y, p.r, 0, 7);
+    cx.fillStyle = `rgba(160,230,220,${p.a})`; cx.fill(); }
+}
+
+function setTime(t) {
+  drawBg(t);
+  document.getElementById("prog").style.width = (t / TOTAL * 100) + "%";
+  for (const sc of scenes) {
+    const lt = t - sc.s, dur = sc.e - sc.s;
+    const vis = t >= sc.s - 0.01 && t <= sc.e;
+    if (!vis) { sc.el.style.opacity = 0; continue; }
+    const op = Math.min(clamp(lt / 0.7), clamp((sc.e - t) / 0.7));
+    const push = 1.035 - 0.035 * ease(clamp(lt / dur));
+    sc.el.style.opacity = op;
+    sc.el.style.transform = `scale(${push})`;
+    sc.el.style.filter = `blur(${(1 - op) * 6}px)`;
+    sc.el.querySelectorAll("[data-at]").forEach((x) => { const p = ease(clamp((lt - +x.dataset.at) / 0.55));
+      x.style.opacity = p; x.style.transform = `translateY(${(1 - p) * 18}px)`; });
+    sc.el.querySelectorAll("[data-line]").forEach((x) => { x.style.transform = `scaleX(${ease(clamp((lt - +x.dataset.line) / 0.4))})`; });
+    sc.el.querySelectorAll("[data-type]").forEach((x) => { const p = clamp((lt - +x.dataset.type) / +x.dataset.dur);
+      x.textContent = x.dataset.text.slice(0, Math.round(p * x.dataset.text.length)); });
+    sc.el.querySelectorAll("[data-caret]").forEach((x) => { x.style.opacity = (Math.floor(lt * 2.5) % 2 && lt < 4.4) ? 0.85 : 0; });
+    sc.el.querySelectorAll("[data-count]").forEach((x) => { const p = ease(clamp((lt - +x.dataset.count) / +x.dataset.dur));
+      const v = +x.dataset.to * p; x.textContent = x.dataset.fmt === "inr" ? inr(v) : Math.round(v); });
+    sc.el.querySelectorAll("[data-bar]").forEach((x) => { x.style.width = (ease(clamp((lt - +x.dataset.bar) / 0.9)) * +x.dataset.w) + "%"; });
+    sc.el.querySelectorAll("[data-sensor]").forEach((x) => { const k = +x.dataset.sensor;
+      const appear = k < 18 ? 0.3 + k * 0.03 : 3.2 + (k - 18) * 0.07; const p = clamp((lt - appear) / 0.4);
+      const bad = (k < 18 && badA.has(k) && lt > 1.2) || (badB.has(k) && lt > 4.4);
+      x.style.opacity = p; x.style.transform = `scale(${0.4 + 0.6 * ease(p)})`;
+      x.style.background = bad ? "#f87171" : "#2dd4bf"; x.style.boxShadow = bad ? "0 0 24px #f87171" : "0 0 18px rgba(45,212,191,.7)"; });
+    if (sc.s === 68) {
+      const c = document.getElementById("cursor"), b = document.getElementById("confirmBtn");
+      const p = ease(clamp((lt - 1.0) / 1.4)); c.style.opacity = clamp((lt - 0.8) / 0.3);
+      c.style.left = (640 - p * 490) + "px"; c.style.top = (520 - p * 198) + "px";
+      const clicked = lt > 2.6; b.style.transform = lt > 2.5 && lt < 2.8 ? "scale(.94)" : "scale(1)";
+      b.textContent = clicked ? "✓ Confirmed" : "Confirm"; b.style.background = clicked ? "#34d399" : "#14b8a6";
+    }
+  }
+}
+window.setTime = setTime; window.TOTAL = TOTAL;
+setTime(0);
+</script>
+</body></html>

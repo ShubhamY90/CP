@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import { canVisit, homeFor } from "../shared/nav";
+import { ROLE_GUIDES, SHOW_DEMO_LOGINS } from "../shared/roleGuide";
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -33,7 +34,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex items-center justify-center min-h-[80vh] px-4 py-8">
+    <div className="flex flex-col lg:flex-row items-center lg:items-start justify-center gap-6 min-h-[80vh] px-4 py-8">
       <div className="w-full max-w-md bg-surface shadow-card rounded-3xl p-8 border border-line space-y-6">
         <div className="text-center space-y-1">
           <h2 className="text-2xl font-bold text-ink">Welcome back</h2>
@@ -83,6 +84,35 @@ export default function LoginPage() {
           <Link to="/register" className="text-accent hover:underline">Register here</Link>
         </div>
       </div>
+
+      {SHOW_DEMO_LOGINS && (
+        <section className="w-full max-w-2xl space-y-3" aria-label="Demo logins" data-tour="demo-logins">
+          <div>
+            <h3 className="text-lg font-bold text-ink">Demo logins · one per job</h3>
+            <p className="text-sm text-ink-muted">Each login does a different part of the work. Sign in to see its own tutorial.</p>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-3">
+            {ROLE_GUIDES.map((g) => (
+              <div key={g.role} className="bg-surface border border-line rounded-2xl p-4 shadow-card flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <p className="font-bold text-ink">{g.icon} {g.title}</p>
+                  <span className="text-[10px] uppercase tracking-widest text-accent font-bold">{g.role}</span>
+                </div>
+                <p className="text-sm text-ink-soft">{g.job}</p>
+                <ul className="text-xs text-ink-muted list-disc pl-4 space-y-0.5">{g.does.map((d) => <li key={d}>{d}</li>)}</ul>
+                <div className="mt-auto pt-2 border-t border-line text-xs font-mono text-ink-soft">
+                  <div>{g.email}</div><div>{g.password}</div>
+                </div>
+                <button type="button" disabled={loading} onClick={() => { setEmail(g.email); setPassword(g.password); handleLogin(g.email, g.password); }}
+                  className="mt-1 w-full py-2 rounded-full border border-accent text-accent text-sm font-semibold hover:bg-accent hover:text-white transition disabled:opacity-50">
+                  Sign in as {g.title}
+                </button>
+              </div>
+            ))}
+          </div>
+          <p className="text-[11px] text-ink-faint">Accounts come from <code>backend/scripts/seed_demo_accounts.py</code>. Run it once so each login gets its role.</p>
+        </section>
+      )}
     </div>
   );
 }

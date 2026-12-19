@@ -12,6 +12,8 @@ import { useAuth } from "../../hooks/useAuth";
 import { useI18n } from "../../i18n";
 import { tourText, TourKey } from "./strings";
 import { Spotlight } from "./Spotlight";
+import IntroVideo, { introSeen, markIntroSeen } from "./IntroVideo";
+import RoleTour, { markRoleTourSeen, roleTourSeen } from "./RoleTour";
 import { AgentsStep, ApproveStep, AskStep, CitedStep, Decision, DoneStep, T, WelcomeStep } from "./TourSteps";
 
 /** Bump the version to show the tour again to everyone after it changes a lot. */
@@ -19,8 +21,8 @@ export const TOUR_DONE_KEY = "claimpilot.tour.v1.done";
 /** Pages where the tour never opens by itself: people there are in the middle of signing in. */
 const NO_AUTOSTART = ["/login", "/register"];
 
-interface TourApi { start: () => void; startSpotlight: () => void; isOpen: boolean }
-const TourCtx = createContext<TourApi>({ start: () => {}, startSpotlight: () => {}, isOpen: false });
+interface TourApi { start: () => void; startSpotlight: () => void; playIntro: () => void; startRoleTour: () => void; isOpen: boolean }
+const TourCtx = createContext<TourApi>({ start: () => {}, startSpotlight: () => {}, playIntro: () => {}, startRoleTour: () => {}, isOpen: false });
 /** The real page the spotlight walks through. */
 export const ASSISTANT_PATH = "/insurer/assistant";
 export const useTour = () => useContext(TourCtx);
@@ -36,32 +38,66 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [spot, setSpot] = useState(false);
   const [session, setSession] = useState(0); // remounts the tour so a replay starts fresh
-  const { loading } = useAuth();
+  const [intro, setIntro] = useState(false);
+  const [roleTour, setRoleTour] = useState(false);
+  const { loading, user } = useAuth();
   const { pathname } = useLocation();
+  const uid = user?.id ?? null;
 
-  // Auto-start once, after sign-in state is known so the tour doesn't flash over a redirect.
+  // First sign-in of an account on this device: the film plays first, the tour waits until it closes.
+  const introChecked = useRef<string | null>(null);
+  const introPending = !loading && !!uid && !introSeen(uid);
+  useEffect(() => {
+    if (loading || !uid || introChecked.current === uid) return;
+    if (NO_AUTOSTART.some((p) => pathname.startsWith(p))) return;
+    introChecked.current = uid;
+    if (introSeen(uid)) return;
+    const id = window.setTimeout(() => { setOpen(false); setSpot(false); setIntro(true); }, 500);
+    return () => window.clearTimeout(id);
+  }, [loading, uid, pathname]);
+
+  // Then that role's own tutorial, once per account on this device.
+  const roleChecked = useRef<string | null>(null);
+  useEffect(() => {
+    if (loading || !uid || intro || introPending || roleChecked.current === uid) return;
+    if (NO_AUTOSTART.some((p) => pathname.startsWith(p))) return;
+    roleChecked.current = uid;
+    if (roleTourSeen(uid)) return;
+    const id = window.setTimeout(() => { setOpen(false); setSpot(false); setRoleTour(true); }, 600);
+    return () => window.clearTimeout(id);
+  }, [loading, uid, intro, introPending, pathname]);
+
+  // Signed out (landing page): the general guided tour, once.
   const autoChecked = useRef(false);
   useEffect(() => {
-    if (autoChecked.current || loading) return;
+    if (autoChecked.current || loading || intro || introPending || uid) return;
     if (NO_AUTOSTART.some((p) => pathname.startsWith(p))) return;
     autoChecked.current = true;
     if (seen()) return;
     const onAssistant = pathname.startsWith(ASSISTANT_PATH);
     const id = window.setTimeout(() => { setSession((s) => s + 1); if (onAssistant) setSpot(true); else setOpen(true); }, 700);
     return () => window.clearTimeout(id);
-  }, [loading, pathname]);
+  }, [loading, pathname, intro, introPending, uid]);
+
+  const playIntro = useCallback(() => { setOpen(false); setSpot(false); setIntro(true); }, []);
+  const closeIntro = useCallback(() => { if (uid) markIntroSeen(uid); setIntro(false); }, [uid]);
+  const startRoleTour = useCallback(() => { setOpen(false); setSpot(false); setIntro(false); setRoleTour(true); }, []);
+  const closeRoleTour = useCallback(() => { if (uid) markRoleTourSeen(uid); setRoleTour(false); }, [uid]);
 
   const start = useCallback(() => { setSpot(false); setSession((s) => s + 1); setOpen(true); }, []);
   const startSpotlight = useCallback(() => { setOpen(false); setSession((s) => s + 1); setSpot(true); }, []);
   const close = useCallback((how: "skipped" | "finished") => { markSeen(how); setOpen(false); }, []);
   const closeSpot = useCallback(() => { markSeen("finished"); setSpot(false); }, []);
-  const api = useMemo(() => ({ start, startSpotlight, isOpen: open || spot }), [start, startSpotlight, open, spot]);
+  const api = useMemo(() => ({ start, startSpotlight, playIntro, startRoleTour, isOpen: open || spot || intro || roleTour }),
+    [start, startSpotlight, playIntro, startRoleTour, open, spot, intro, roleTour]);
 
   return (
     <TourCtx.Provider value={api}>
       {children}
       {open && <TourDialog key={session} onClose={close} onReal={startSpotlight} />}
       {spot && <Spotlight key={session} onClose={closeSpot} onPractice={start} />}
+      {intro && <IntroVideo onClose={closeIntro} />}
+      {roleTour && user && <RoleTour role={user.role} onClose={closeRoleTour} />}
     </TourCtx.Provider>
   );
 }
@@ -203,14 +239,27 @@ function TourDialog({ onClose, onReal }: { onClose: (how: "skipped" | "finished"
   );
 }
 
+/** The Navbar button that replays the intro film. */
+export function VideoButton() {
+  const { playIntro } = useTour();
+  return (
+    <button type="button" onClick={playIntro} title="Watch the 90-second ClaimPilot film" aria-label="Watch the ClaimPilot film"
+      className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-full border border-line-strong bg-surface text-ink-soft hover:text-ink hover:border-accent transition text-xs font-semibold">
+      <span className="grid place-items-center h-5 w-5 rounded-full bg-accent-soft text-accent-dark text-[10px]" aria-hidden>▶</span>
+      <span className="hidden sm:inline">Video</span>
+    </button>
+  );
+}
+
 /** The Navbar button that replays the tour. */
 export function TourButton() {
-  const { start, startSpotlight } = useTour();
+  const { start, startSpotlight, startRoleTour } = useTour();
   const { lang } = useI18n();
+  const { user } = useAuth();
   const { pathname } = useLocation();
   const onAssistant = pathname.startsWith(ASSISTANT_PATH);
   return (
-    <button type="button" onClick={onAssistant ? startSpotlight : start} title={tourText(lang, "tour.helpTitle")} aria-label={tourText(lang, "tour.helpTitle")}
+    <button type="button" onClick={onAssistant ? startSpotlight : user ? startRoleTour : start} title={tourText(lang, "tour.helpTitle")} aria-label={tourText(lang, "tour.helpTitle")}
       className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-full border border-line-strong bg-surface text-ink-soft hover:text-ink hover:border-accent transition text-xs font-semibold">
       <span className="grid place-items-center h-5 w-5 rounded-full bg-accent-soft text-accent-dark text-[11px] font-bold" aria-hidden>?</span>
       <span className="hidden sm:inline">{tourText(lang, "tour.help")}</span>

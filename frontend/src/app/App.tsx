@@ -5,6 +5,7 @@ import AppRoutes from "./routes";
 import { LanguageProvider } from "../i18n";
 import { TourProvider } from "../features/tour/TourProvider";
 import ChatBubble from "../features/chat/ChatBubble";
+import SectionTabs from "../features/shared/SectionTabs";
 
 export default function App() {
   return (
@@ -15,6 +16,7 @@ export default function App() {
         <div className="min-h-screen flex flex-col">
           <Navbar />
           <main className="flex-1">
+            <SectionTabs />
             <AppRoutes />
           </main>
           <ChatBubble />

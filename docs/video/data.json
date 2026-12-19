@@ -1,0 +1,50 @@
+{
+ "farms": [
+  {
+   "farm": "Farm 0",
+   "amount": 44790.0,
+   "large": false
+  },
+  {
+   "farm": "Farm 1",
+   "amount": 40397.5,
+   "large": false
+  },
+  {
+   "farm": "Farm 2",
+   "amount": 34737.5,
+   "large": false
+  },
+  {
+   "farm": "Farm 3",
+   "amount": 27843.75,
+   "large": false
+  },
+  {
+   "farm": "Farm 4",
+   "amount": 59700.0,
+   "large": true
+  },
+  {
+   "farm": "Farm 5",
+   "amount": 52827.5,
+   "large": true
+  },
+  {
+   "farm": "Farm 6",
+   "amount": 44685.0,
+   "large": false
+  },
+  {
+   "farm": "Farm 7",
+   "amount": 35292.5,
+   "large": false
+  }
+ ],
+ "total": 340273.75,
+ "queued": 8,
+ "citation": "Severity is the share of the way rainfall has moved from the policy trigger to the full-payout level: severity = clip((rainfall - trigger) / (full payout level - trigger), 0, 1). The entitlement is the sum insured multiplied by severity. When a policy gives no",
+ "cite_title": "ClaimPilot claim rules \u00b7 Severity and payout",
+ "summary": "Event in Nagpur on 2026-12-19. Rainfall index from IMD district rainfall (backup source): peak 45 mm/hr. 8 of 8 insured farms are at or above their trigger (\u20b9620,000 sum insured exposed). Sensor check: 9 gauge(s) flagged faulty and excluded; 0 of 8 affected farms have verified evidence after widening the sensor network. 8 claim(s) totalling \u20b9340,274 passed the checks and wait for a human approval decision.",
+ "elapsed": 2524
+}
