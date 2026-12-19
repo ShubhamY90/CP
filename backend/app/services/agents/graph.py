@@ -151,6 +151,16 @@ class Context:
     regrounds: int = 0
     started: float = field(default_factory=time.time)
     hydrated: bool = False
+    on_event: Optional[Callable[[dict], None]] = None              # live view: called for every step (SSE)
+
+    def emit(self, event: dict) -> None:
+        """Send one live event to whoever is watching. A broken watcher never breaks the run."""
+        if self.on_event is None:
+            return
+        try:
+            self.on_event(_plain(event))
+        except Exception:  # noqa: BLE001
+            self.on_event = None
 
     # ── checkpoint helpers ─────────────────────────────────────────────────
     def snapshot(self) -> dict:
@@ -183,8 +193,10 @@ class Context:
 
     # ── trace helpers ──────────────────────────────────────────────────────
     def log(self, agent: str, kind: str, name: str, detail: str, ms: Optional[int] = None) -> None:
-        self.trace.append({"n": len(self.trace) + 1, "at": _now(), "agent": agent, "kind": kind,
-                           "name": name, "detail": detail, "ms": ms})
+        step = {"n": len(self.trace) + 1, "at": _now(), "agent": agent, "kind": kind,
+                "name": name, "detail": detail, "ms": ms}
+        self.trace.append(step)
+        self.emit({"type": "step", "step": step})
 
     def tool(self, agent: str, name: str, fn: Callable, summarize: Callable[[Any], str], *a, **kw):
         """Run one tool call with a timeout, retrying transient failures with exponential backoff."""
@@ -226,6 +238,37 @@ class Context:
         self.log(agent, "reroute", f"↻ {to}", why)
 
 
+def live_brief(upd: dict) -> dict:
+    """The small part of a node's output the live view needs (map highlights, counters), never whole records."""
+    out: dict[str, Any] = {}
+    if upd.get("plan") is not None:
+        out["plan"] = upd["plan"]
+    if upd.get("request"):
+        r = upd["request"]
+        out["request"] = {k: r.get(k) for k in ("intent", "district", "date_from", "date_to", "confidence", "parser")}
+    w = upd.get("weather")
+    if w:
+        out["weather"] = {k: w.get(k) for k in ("source", "source_label", "peak_mm_hr", "total_mm")}
+    ev = upd.get("event")
+    if ev:
+        out["affected_farm_ids"] = ev.get("affected_farm_ids", [])
+        out["farms_total"] = ev.get("farms_total")
+    sn = upd.get("sensor")
+    if sn:
+        out["verdicts"] = {f["farm_id"]: f.get("verdict") for f in sn.get("farm_findings", [])}
+    recs = upd.get("recommendations")
+    if recs is not None:
+        out["proposals"] = [{k: r.get(k) for k in ("farm_id", "farm", "outcome", "amount")} for r in recs]
+    gr = upd.get("grounding")
+    if gr:
+        out["grounding"] = {"score": gr.get("score"), "passed": gr.get("passed")}
+    co = upd.get("compliance")
+    if co:
+        out["compliance"] = {"total_amount": co.get("total_amount"), "needs_human": co.get("needs_human"),
+                             "farms": {f["farm_id"]: f["status"] for f in co.get("farms", [])}}
+    return out
+
+
 def _controls_dict(c: cc.Controls) -> dict:
     return {"district_mm_hr": c.district_mm_hr, "storm": c.storm, "faults": c.faults,
             "sensor_overrides": c.sensor_overrides, "farm_adjust": c.farm_adjust,
@@ -254,17 +297,25 @@ def _node(name: str, ctx: Context, fn: Callable[[State], dict], agent: Optional[
                 return {**upd, "halt": why, **ctx.snapshot()}
             if not ctx.route or ctx.route[-1] != name:
                 ctx.route.append(name)
+        t0 = time.time()
+        ctx.emit({"type": "node", "node": name, "phase": "start", "agent": agent})
+        ok = True
         try:
             upd.update(fn({**state, **upd}) or {})
         except GraphBubbleUp:
+            ctx.emit({"type": "node", "node": name, "phase": "paused", "agent": agent})
             raise
         except Exception as e:  # noqa: BLE001
+            ok = False
             if agent:
                 ctx.agents.setdefault(agent, {"summary": f"{agent} could not complete: {e}", "concerns": [str(e)],
                                               "source": "error"})
             else:
                 ctx.log(name, "error", name, f"{type(e).__name__}: {e}")
                 ctx.errors.append(f"{name} failed")
+        ctx.emit({"type": "node", "node": name, "phase": "end" if ok else "error", "agent": agent,
+                  "ms": round((time.time() - t0) * 1000), "summary": (ctx.agents.get(agent) or {}).get("summary"),
+                  "data": live_brief(upd)})
         return {**upd, **ctx.snapshot()}
     return run
 
@@ -947,7 +998,7 @@ def _record(ctx: Context, values: dict, *, paused: bool) -> dict[str, Any]:
         "plan": values.get("plan") or [], "route": run.get("route", []),
         "retrieved": [{k: c.get(k) for k in ("chunk_id", "doc_id", "title", "page", "section", "score")}
                       | {"text": c["text"][:400]} for c in values.get("retrieval") or []],
-        "usage": {"model": settings.llm_model if used_llm else None, "tokens": None},
+        "usage": {"model": (llm_mod._last["model"] or settings.llm_model) if used_llm else None, "tokens": None},
         "weather": values.get("weather"), "event": values.get("event"), "sensor": values.get("sensor"),
         "recommendations": values.get("recommendations") or [],
         "compliance": compliance or {"farms": [], "total_amount": 0, "needs_human": 0, "approval_status": approval},
@@ -987,8 +1038,10 @@ def run_investigation(controls: cc.Controls, *, farms: Optional[list] = None, ge
 
 def run_request(text: str, *, farms: Optional[list] = None, get_policy=None, paid_for_policy=None, claim_exists=None,
                 get_claim=None, create_claim_once=None, narrate=None, chat=None, weather=None, retriever=None,
-                thread_id: Optional[str] = None, checkpointer=None) -> dict[str, Any]:
-    """Answer a free-text business request end to end. All keyword arguments are optional injections."""
+                thread_id: Optional[str] = None, checkpointer=None,
+                on_event: Optional[Callable[[dict], None]] = None) -> dict[str, Any]:
+    """Answer a free-text business request end to end. All keyword arguments are optional injections.
+    on_event, when given, receives every node start/end and every trace step as it happens (the live view)."""
     run_id = thread_id or uuid.uuid4().hex[:12]
     controls = cc.Controls(seed=settings.simulation_seed)
     if narrate is None and chat is not None:
@@ -996,7 +1049,8 @@ def run_request(text: str, *, farms: Optional[list] = None, get_policy=None, pai
             return llm_mod.narrate(role, facts) if _chat is llm_mod.chat_json else _narrate_with(_chat, role, facts)
     ctx = _make_ctx(controls, run_id, farms=farms, get_policy=get_policy, paid_for_policy=paid_for_policy,
                     claim_exists=claim_exists, get_claim=get_claim, create_claim_once=create_claim_once,
-                    narrate=narrate, chat=chat, weather_chain=weather, search=retriever)
+                    narrate=narrate, chat=chat, weather_chain=weather, search=retriever, on_event=on_event)
+    ctx.emit({"type": "run", "run_id": run_id, "phase": "start"})
     return _invoke(ctx, {"request": {"text": (text or "")[:intake_mod.MAX_CHARS]}}, checkpointer)
 
 

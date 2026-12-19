@@ -109,7 +109,9 @@ def test_queueing_claims_is_idempotent_and_needs_review():
 
 def test_llm_client_falls_back_when_unconfigured_and_parses_json_when_configured(monkeypatch):
     from app.services.agents import llm
+    llm._breakers.clear()
     monkeypatch.setattr(llm.settings, "llm_api_key", "dummy")
+    monkeypatch.setattr(llm.settings, "llm_fallback_api_key", "")
     assert llm.configured() is False and llm.narrate("x", {}) is None
 
     class Resp:
@@ -117,12 +119,55 @@ def test_llm_client_falls_back_when_unconfigured_and_parses_json_when_configured
         def json(self): return {"choices": [{"message": {"content": '{"summary": "Heavy rain hit 3 farms.", "concerns": ["a"]}'}}]}
 
     monkeypatch.setattr(llm.settings, "llm_api_key", "gsk_real")
+    monkeypatch.setattr(llm.settings, "llm_provider", "openai")
     monkeypatch.setattr(llm.httpx, "post", lambda *a, **k: Resp())
     assert llm.narrate("x", {"a": 1}) == {"summary": "Heavy rain hit 3 farms.", "concerns": ["a"]}
 
     def down(*a, **k): raise llm.httpx.ConnectError("offline")
     monkeypatch.setattr(llm.httpx, "post", down)
     assert llm.narrate("x", {}) is None
+
+
+def test_bedrock_converse_and_gemini_fallback(monkeypatch):
+    from app.services.agents import llm
+    llm._breakers.clear()
+    calls = []
+
+    class Resp:
+        def __init__(self, url, body): self.url, self.body, self.status_code = url, body, 200
+        def raise_for_status(self): pass
+        def json(self): return self.body
+
+    def bedrock_ok(url, headers=None, json=None, timeout=None):
+        calls.append((url, headers, json))
+        return Resp(url, {"output": {"message": {"role": "assistant", "content": [
+            {"text": 'Here you go: {"summary": "Heavy rain hit 3 farms.", "concerns": []}'}]}}})
+
+    monkeypatch.setattr(llm.settings, "llm_provider", "")          # auto-detected from the URL
+    monkeypatch.setattr(llm.settings, "llm_base_url", "https://bedrock-runtime.ap-south-1.amazonaws.com")
+    monkeypatch.setattr(llm.settings, "llm_model", "apac.amazon.nova-lite-v1:0")
+    monkeypatch.setattr(llm.settings, "llm_api_key", "bedrock-key")
+    monkeypatch.setattr(llm.settings, "llm_fallback_provider", "openai")
+    monkeypatch.setattr(llm.settings, "llm_fallback_base_url", "https://generativelanguage.googleapis.com/v1beta/openai")
+    monkeypatch.setattr(llm.settings, "llm_fallback_api_key", "gemini-key")
+    monkeypatch.setattr(llm.settings, "llm_fallback_model", "gemini-flash-lite-latest")
+    monkeypatch.setattr(llm.httpx, "post", bedrock_ok)
+    assert llm.chat_json("sys", "facts") == {"summary": "Heavy rain hit 3 farms.", "concerns": []}
+    url, headers, body = calls[0]
+    assert url == "https://bedrock-runtime.ap-south-1.amazonaws.com/model/apac.amazon.nova-lite-v1%3A0/converse"
+    assert headers["Authorization"] == "Bearer bedrock-key"
+    assert body["messages"][0]["content"][0]["text"] == "facts" and body["inferenceConfig"]["maxTokens"] == 600
+
+    def bedrock_down_gemini_ok(url, headers=None, json=None, timeout=None):
+        if "bedrock" in url:
+            raise llm.httpx.ConnectError("offline")
+        return Resp(url, {"choices": [{"message": {"content": '{"summary": "From Gemini.", "concerns": []}'}}]})
+
+    monkeypatch.setattr(llm.time, "sleep", lambda s: None)
+    monkeypatch.setattr(llm.httpx, "post", bedrock_down_gemini_ok)
+    assert llm.chat_json("sys", "facts")["summary"] == "From Gemini."
+    assert llm.status()["last_model"] == "gemini-flash-lite-latest"
+    llm._breakers.clear()
 
 
 def test_model_text_with_invented_numbers_is_rejected(monkeypatch):

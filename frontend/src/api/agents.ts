@@ -56,7 +56,15 @@ export interface RequestRun extends Omit<AgentRun, "approval_status" | "trace"> 
   clarification: string | null; refusal: string | null;
   decision: { approve: string[]; reject: string[]; by: string; reason: string | null; at: string } | null;
   queued: QueuedClaim[];
+  actions?: SiteAction[];
 }
+
+/** Something the chat can do on the site. Read actions only change what you see; write actions need Confirm. */
+export interface SiteAction {
+  tool: string; kind: "read" | "write"; label: string; args: Record<string, unknown>;
+  path?: string; auto: boolean; confirm?: string;
+}
+export interface ActionResult { ok: boolean; tool: string; message: string; path?: string }
 
 export const sendRequest = (text: string) => apiFetch<RequestRun>("/agents/request", { method: "POST", body: { text } });
 export const decideRun = (runId: string, approve: string[], reject: string[], reason?: string) =>
@@ -65,3 +73,53 @@ export const resumeRun = (runId: string) => apiFetch<RequestRun>(`/agents/runs/$
 
 /** Chat bubble: staff get the full request agent; farmers and auditors get cited scheme answers only. */
 export const askClaimPilot = (text: string) => apiFetch<RequestRun>("/agents/ask", { method: "POST", body: { text } });
+
+/** Run a write action after the person pressed Confirm in the chat. The server re-checks role and claim state. */
+export const executeAction = (a: SiteAction) =>
+  apiFetch<ActionResult>("/agents/actions/execute", { method: "POST", body: { tool: a.tool, args: a.args, confirmed: true } });
+
+// ── Live view (server-sent events from the LangGraph run) ───────────────────
+
+export interface LiveNodeData {
+  plan?: string[];
+  request?: { intent: string; district: string | null; date_from: string | null; confidence: number; parser: string };
+  weather?: { source: string; source_label: string; peak_mm_hr: number; total_mm?: number };
+  affected_farm_ids?: string[]; farms_total?: number;
+  verdicts?: Record<string, string>;
+  proposals?: { farm_id: string; farm: string; outcome: string; amount: number }[];
+  grounding?: { score: number; passed: boolean };
+  compliance?: { total_amount: number; needs_human: number; farms: Record<string, string> };
+}
+export type LiveEvent =
+  | { type: "run"; run_id: string; phase: "start" }
+  | { type: "node"; node: string; phase: "start" | "end" | "error" | "paused"; agent: string | null; ms?: number; summary?: string | null; data?: LiveNodeData }
+  | { type: "step"; step: RequestTraceStep }
+  | { type: "result"; run: RequestRun }
+  | { type: "error"; detail: string };
+
+/** POST /agents/request/stream: calls onEvent for every node and tool call as the agents work. */
+export async function streamRequest(text: string, onEvent: (e: LiveEvent) => void, signal?: AbortSignal): Promise<void> {
+  const token = localStorage.getItem("pt_token");
+  const res = await fetch(`${import.meta.env.VITE_API_URL ?? ""}/api/agents/request/stream`, {
+    method: "POST", signal,
+    headers: { "Content-Type": "application/json", Accept: "text/event-stream", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ text }),
+  });
+  if (!res.ok || !res.body) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(err.detail ?? "The live run could not start");
+  }
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i: number;
+    while ((i = buf.indexOf("\n\n")) >= 0) {
+      const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+      for (const line of chunk.split("\n")) if (line.startsWith("data: ")) onEvent(JSON.parse(line.slice(6)) as LiveEvent);
+    }
+  }
+}
