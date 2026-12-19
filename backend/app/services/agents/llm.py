@@ -1,13 +1,21 @@
-"""Minimal OpenAI-compatible chat client (works with Groq, Gemini's OpenAI endpoint, OpenRouter, Ollama).
+"""Minimal chat client for the agents' short JSON explanations.
 
-Returns None on any problem so callers fall back to deterministic text. The model only writes
-short explanations from facts it is given; it never produces a number that is used downstream.
+Two wire formats, picked per endpoint:
+- "openai":  POST {base}/chat/completions with Bearer key (Groq, Gemini's OpenAI endpoint, OpenRouter, Ollama).
+- "bedrock": POST {base}/model/{model}/converse with a Bedrock API key as Bearer token
+             (Amazon Nova and other Bedrock models that have no Chat Completions support).
+
+A primary endpoint (LLM_*) and an optional fallback (LLM_FALLBACK_*) are tried in that order, each with its
+own circuit breaker. Returns None on any problem so callers fall back to deterministic text. The model only
+writes short explanations from facts it is given; it never produces a number that is used downstream.
 """
 import json
 import logging
 import re
 import time
+from dataclasses import dataclass
 from typing import Any, Optional
+from urllib.parse import quote
 
 import httpx
 
@@ -16,69 +24,156 @@ from app.core.config import settings
 log = logging.getLogger(__name__)
 
 
-def configured() -> bool:
-    k = (settings.llm_api_key or "").strip().lower()
+@dataclass
+class _Endpoint:
+    name: str
+    provider: str
+    base_url: str
+    api_key: str
+    model: str
+
+
+def _key_ok(key: str) -> bool:
+    k = (key or "").strip().lower()
     return bool(k) and k not in ("dummy", "changeme", "your-key-here") and not k.startswith("your")
 
 
+def _provider(explicit: str, base_url: str) -> str:
+    p = (explicit or "").strip().lower()
+    if p in ("openai", "bedrock"):
+        return p
+    return "bedrock" if "bedrock-runtime" in (base_url or "") else "openai"
+
+
+def _endpoints() -> list[_Endpoint]:
+    eps = []
+    if _key_ok(settings.llm_api_key):
+        eps.append(_Endpoint("primary", _provider(settings.llm_provider, settings.llm_base_url),
+                             settings.llm_base_url, settings.llm_api_key, settings.llm_model))
+    if _key_ok(settings.llm_fallback_api_key) and settings.llm_fallback_base_url and settings.llm_fallback_model:
+        eps.append(_Endpoint("fallback", _provider(settings.llm_fallback_provider, settings.llm_fallback_base_url),
+                             settings.llm_fallback_base_url, settings.llm_fallback_api_key, settings.llm_fallback_model))
+    return eps
+
+
+def configured() -> bool:
+    return bool(_endpoints())
+
+
 def status() -> dict[str, Any]:
-    return {"configured": configured(), "model": settings.llm_model, "base_url": settings.llm_base_url,
-            "breaker_open": breaker_open()}
+    eps = _endpoints()
+    return {"configured": bool(eps), "model": settings.llm_model, "base_url": settings.llm_base_url,
+            "provider": _provider(settings.llm_provider, settings.llm_base_url),
+            "fallback_model": next((e.model for e in eps if e.name == "fallback"), None),
+            "last_model": _last["model"], "breaker_open": breaker_open()}
 
 
-_breaker = {"failures": 0, "open_until": 0.0}
+_breakers: dict[str, dict[str, float]] = {}
+_last: dict[str, Optional[str]] = {"model": None}
+
+
+def _brk(name: str) -> dict[str, float]:
+    return _breakers.setdefault(name, {"failures": 0, "open_until": 0.0})
+
+
+def _is_open(name: str) -> bool:
+    return time.time() < _brk(name)["open_until"]
 
 
 def breaker_open() -> bool:
-    return time.time() < _breaker["open_until"]
+    """True when every configured endpoint has its breaker open (so no LLM call will be attempted)."""
+    eps = _endpoints()
+    return bool(eps) and all(_is_open(e.name) for e in eps)
 
 
-def _record(ok: bool) -> None:
+def _record(name: str, ok: bool) -> None:
+    b = _brk(name)
     if ok:
-        _breaker["failures"] = 0
+        b["failures"] = 0
         return
-    _breaker["failures"] += 1
-    if _breaker["failures"] >= settings.llm_breaker_failures:
-        _breaker["open_until"] = time.time() + settings.llm_breaker_cooldown_s
-        _breaker["failures"] = 0
-        log.warning("LLM circuit breaker open for %ss after repeated failures", settings.llm_breaker_cooldown_s)
+    b["failures"] += 1
+    if b["failures"] >= settings.llm_breaker_failures:
+        b["open_until"] = time.time() + settings.llm_breaker_cooldown_s
+        b["failures"] = 0
+        log.warning("LLM circuit breaker (%s) open for %ss after repeated failures", name, settings.llm_breaker_cooldown_s)
 
 
-def chat_json(system: str, user: str, max_tokens: int = 600) -> Optional[dict[str, Any]]:
-    """Ask for a JSON object. None when unconfigured, rate-limited, offline, malformed or the breaker is open.
+_JSON_ONLY = " Respond with only the JSON object: no prose, no code fences."
 
-    Transient failures (timeout, 429, 5xx) are retried once with a short backoff; repeated failures open a
-    circuit breaker so a dead provider cannot slow every run down. Callers then use deterministic text.
-    """
-    if not configured() or breaker_open():
-        return None
+
+def _post(ep: _Endpoint, system: str, user: str, max_tokens: int) -> httpx.Response:
+    headers = {"Authorization": f"Bearer {ep.api_key}"}
+    base = ep.base_url.rstrip("/")
+    if ep.provider == "bedrock":
+        return httpx.post(
+            f"{base}/model/{quote(ep.model, safe='')}/converse", headers=headers,
+            json={"system": [{"text": system + _JSON_ONLY}],
+                  "messages": [{"role": "user", "content": [{"text": user}]}],
+                  "inferenceConfig": {"maxTokens": max_tokens, "temperature": 0.2}},
+            timeout=settings.llm_timeout_s)
+    return httpx.post(
+        f"{base}/chat/completions", headers=headers,
+        json={"model": ep.model, "temperature": 0.2, "max_tokens": max_tokens,
+              "response_format": {"type": "json_object"},
+              "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]},
+        timeout=settings.llm_timeout_s)
+
+
+def _content(ep: _Endpoint, body: dict) -> str:
+    if ep.provider == "bedrock":
+        parts = body["output"]["message"]["content"]
+        return "".join(p.get("text", "") for p in parts if isinstance(p, dict))
+    return body["choices"][0]["message"]["content"]
+
+
+def _parse(content: str) -> Any:
+    content = content.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+    try:
+        return json.loads(content)
+    except json.JSONDecodeError:
+        i, j = content.find("{"), content.rfind("}")      # tolerate a stray sentence around the object
+        if i == -1 or j <= i:
+            raise
+        return json.loads(content[i:j + 1])
+
+
+def _call(ep: _Endpoint, system: str, user: str, max_tokens: int) -> Optional[dict[str, Any]]:
     for attempt in range(2):
         try:
-            r = httpx.post(
-                f"{settings.llm_base_url.rstrip('/')}/chat/completions",
-                headers={"Authorization": f"Bearer {settings.llm_api_key}"},
-                json={"model": settings.llm_model, "temperature": 0.2, "max_tokens": max_tokens,
-                      "response_format": {"type": "json_object"},
-                      "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]},
-                timeout=settings.llm_timeout_s)
+            r = _post(ep, system, user, max_tokens)
             if getattr(r, "status_code", 200) in (429, 500, 502, 503, 504) and attempt == 0:
                 time.sleep(1.5)
                 continue
             r.raise_for_status()
-            content = r.json()["choices"][0]["message"]["content"]
-            content = content.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
-            data = json.loads(content)
-            _record(True)
+            data = _parse(_content(ep, r.json()))
+            _record(ep.name, True)
+            _last["model"] = ep.model
             return data if isinstance(data, dict) else None
         except (httpx.TimeoutException, httpx.TransportError) as e:
             if attempt == 0:
                 time.sleep(1.0)
                 continue
-            log.warning("LLM call failed (%s); using deterministic text", type(e).__name__)
+            log.warning("LLM call to %s failed (%s)", ep.name, type(e).__name__)
         except Exception as e:  # noqa: BLE001
-            log.warning("LLM call failed (%s); using deterministic text", type(e).__name__)
+            log.warning("LLM call to %s failed (%s)", ep.name, type(e).__name__)
             break
-    _record(False)
+    _record(ep.name, False)
+    return None
+
+
+def chat_json(system: str, user: str, max_tokens: int = 600) -> Optional[dict[str, Any]]:
+    """Ask for a JSON object. None when unconfigured, rate-limited, offline, malformed or every breaker is open.
+
+    Transient failures (timeout, 429, 5xx) are retried once with a short backoff; repeated failures open that
+    endpoint's circuit breaker so a dead provider cannot slow every run down. The primary endpoint is tried
+    first, then the fallback; if both fail, callers use deterministic text.
+    """
+    for ep in _endpoints():
+        if _is_open(ep.name):
+            continue
+        out = _call(ep, system, user, max_tokens)
+        if out is not None:
+            return out
     return None
 
 

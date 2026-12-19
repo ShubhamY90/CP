@@ -21,11 +21,18 @@ class Settings(BaseSettings):
     ]
     simulation_seed: int = 42
     cloudinary_url: str = ""
-    # Stage 7 agents: any OpenAI-compatible chat endpoint. Defaults to Groq's free tier; a missing or
-    # dummy key simply switches the agents to deterministic, templated explanations.
+    # Stage 7 agents: an OpenAI-compatible chat endpoint or Amazon Bedrock (Converse API with a Bedrock API key).
+    # llm_provider: "openai" | "bedrock" | "" (auto: "bedrock" when the URL is a bedrock-runtime one).
+    # A missing or dummy key simply switches the agents to deterministic, templated explanations.
+    llm_provider: str = ""
     llm_base_url: str = "https://api.groq.com/openai/v1"
     llm_api_key: str = ""
     llm_model: str = "llama-3.3-70b-versatile"
+    # Optional second endpoint, tried when the primary fails or its breaker is open (e.g. Gemini behind Bedrock).
+    llm_fallback_provider: str = ""
+    llm_fallback_base_url: str = ""
+    llm_fallback_api_key: str = ""
+    llm_fallback_model: str = ""
     llm_timeout_s: float = 20.0
     agent_payout_budget: float = 5_000_000.0     # per-run payout budget checked by Compliance
     payment_mode: str = "sim"                    # sim | razorpay_test | razorpay_live
