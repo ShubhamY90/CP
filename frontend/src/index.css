@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-paper text-ink min-h-screen antialiased font-sans;
+  }
+  h1, h2 {
+    @apply font-extrabold tracking-tighter;
+  }
+  ::selection {
+    background: #E3EEE6;
+  }
+  input, select, textarea {
+    @apply bg-surface text-ink border-line-strong;
+  }
+  input::placeholder, textarea::placeholder {
+    @apply text-ink-faint;
+  }
+}
