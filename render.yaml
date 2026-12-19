@@ -1,0 +1,79 @@
+# Render Blueprint: Dashboard > New > Blueprint, pick this repo. See DEPLOY.md.
+# Secrets are declared with sync: false, so Render asks for them once and never reads them from git.
+services:
+  - type: web
+    name: claimpilot-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    region: singapore
+    healthCheckPath: /health/ready
+    autoDeployTrigger: checksPass      # deploy main only after GitHub Actions CI is green
+    buildFilter:
+      paths: [backend/**]
+    envVars:
+      - key: WEB_CONCURRENCY
+        value: "1"                     # the free instance has 512 MB; raise on a bigger plan
+      - key: LOG_FORMAT
+        value: json
+      - key: AGENT_CHECKPOINT_PATH
+        value: /app/checkpoints/agent_checkpoints.sqlite   # ephemeral on free: lost on redeploy
+      - key: AGENT_RATE_LIMIT
+        value: 10/minute
+      - key: AGENT_IP_RATE_LIMIT
+        value: 30/minute
+      - key: CORS_ORIGINS
+        sync: false                    # e.g. ["https://claimpilot-web.onrender.com"]
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: FIREBASE_PRIVATE_KEY_ID
+        sync: false
+      - key: FIREBASE_PRIVATE_KEY
+        sync: false
+      - key: FIREBASE_CLIENT_EMAIL
+        sync: false
+      - key: FIREBASE_CLIENT_ID
+        sync: false
+      - key: FIREBASE_CLIENT_CERT_URL
+        sync: false
+      - key: LLM_API_KEY
+        sync: false                    # leave empty for deterministic (templated) explanations
+      - key: CLOUDINARY_URL
+        sync: false
+
+  - type: web
+    name: claimpilot-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    buildFilter:
+      paths: [frontend/**]
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      - path: /*
+        name: X-Frame-Options
+        value: SAMEORIGIN
+    envVars:
+      - key: VITE_API_URL
+        sync: false                    # the API's public URL, e.g. https://claimpilot-api.onrender.com
+      - key: VITE_FIREBASE_API_KEY
+        sync: false
+      - key: VITE_FIREBASE_AUTH_DOMAIN
+        sync: false
+      - key: VITE_FIREBASE_PROJECT_ID
+        sync: false
+      - key: VITE_FIREBASE_STORAGE_BUCKET
+        sync: false
+      - key: VITE_FIREBASE_MESSAGING_SENDER_ID
+        sync: false
+      - key: VITE_FIREBASE_APP_ID
+        sync: false

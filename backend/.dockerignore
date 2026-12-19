@@ -1,0 +1,36 @@
+# Secrets: never in the build context
+.env
+.env.*
+!.env.example
+*credentials*.json
+serviceAccountKey*.json
+service-account*.json
+*firebase-adminsdk*.json
+*.pem
+*.key
+
+# Not needed at run time
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.venv
+venv
+node_modules
+src
+prisma
+package.json
+package-lock.json
+tsconfig.json
+tests/*.ts
+*.log
+*.db
+*.sqlite
+*.sqlite3
+data/agent_checkpoints*
+evals/results/*.json
+evals/results/*.html
+.DS_Store
+# Source PDFs: only knowledge/index.json is read at run time (rebuild it with scripts/build_index.py)
+knowledge/*.pdf
+Dockerfile
+.dockerignore
